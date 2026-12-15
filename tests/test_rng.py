@@ -24,3 +24,8 @@ def test_generators_are_independent():
 def test_non_int_seed_is_rejected(bad_seed):
     with pytest.raises(TypeError):
         make_rng(bad_seed)
+
+
+def test_seed_42_matches_pinned_value():
+    # Recorded from a known-good run; guards against seeding being skipped.
+    assert make_rng(42).random() == 0.6394267984578837
