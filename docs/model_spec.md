@@ -35,3 +35,8 @@ One independent seeded RNG per run. Metrics and viewers are read-only.
 ## Not modelled (yet)
 Reproduction, inheritance, mutation, memory, learning, communication,
 environmental change.
+
+## Coordinates and initial state
+- Coordinates are (x, y): x is the column, y is the row. They wrap modulo
+  grid_size, so negative values and values >= grid_size are valid inputs.
+- Every cell starts full (food_cap). No randomness is used to set up food.
