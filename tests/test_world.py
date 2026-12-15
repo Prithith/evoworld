@@ -61,8 +61,8 @@ def test_organism_with_no_energy_left_is_removed():
     assert world.organisms == []
 
 
-def test_population_never_grows_without_reproduction():
-    world = World(WorldConfig(seed=3))
+def test_population_never_grows_when_reproduction_is_effectively_off():
+    world = World(WorldConfig(seed=3, reproduction_threshold=1e9))
     previous = len(world.organisms)
     for _ in range(200):
         world.step()
@@ -84,3 +84,28 @@ def test_snapshot_is_plain_json_data():
     restored = json.loads(json.dumps(world.snapshot()))
     assert restored["tick"] == 5
     assert len(restored["food"]) == 30
+
+
+def test_parent_above_threshold_reproduces_once_and_pays_the_cost():
+    world = make_world([Organism(0, 5, 5, 30.0)])
+    world.step()
+    parent, child = world.organisms
+    assert parent.energy == pytest.approx(30.0 + 5.0 - 0.2 - 12.0)
+    assert child.energy == 10.0  # newborns do not act in their birth tick
+    assert abs(child.x - 5) + abs(child.y - 5) == 1
+    assert (world.births, world.deaths) == (1, 0)
+
+
+def test_organism_below_threshold_does_not_reproduce():
+    world = make_world([Organism(0, 5, 5, 10.0)])  # 10 + 5 - 0.2 = 14.8 < 20
+    world.step()
+    assert len(world.organisms) == 1
+    assert world.births == 0
+
+
+def test_births_and_deaths_account_for_the_population_change():
+    world = World(WorldConfig(seed=4))
+    for _ in range(100):
+        before = len(world.organisms)
+        world.step()
+        assert len(world.organisms) == before + world.births - world.deaths

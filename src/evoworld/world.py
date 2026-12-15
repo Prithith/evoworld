@@ -1,4 +1,4 @@
-from evoworld.behavior import choose_move
+from evoworld.behavior import NEIGHBOURS, choose_move
 from evoworld.config import WorldConfig
 from evoworld.food import FoodGrid
 from evoworld.organism import Organism
@@ -27,12 +27,16 @@ class World:
                 for i in range(config.initial_organisms)
             ]
         self.organisms: list[Organism] = list(organisms)
+        self._next_id = max((o.id for o in self.organisms), default=-1) + 1
+        self.births = 0  # births and deaths during the most recent tick
+        self.deaths = 0
 
     def step(self) -> None:
         """Advance one tick, following docs/model_spec.md."""
         cfg = self.config
         order = list(self.organisms)
         self.rng.shuffle(order)
+        newborns: list[Organism] = []
         for org in order:
             dx, dy = choose_move(
                 self.grid, org.x, org.y, cfg.vision_radius, cfg.food_threshold, self.rng
@@ -42,7 +46,16 @@ class World:
                 org.energy -= cfg.move_cost
             org.energy += self.grid.take(org.x, org.y)
             org.energy -= cfg.metabolism_cost
-        self.organisms = [o for o in self.organisms if o.energy > 0]
+            if org.energy >= cfg.reproduction_threshold:
+                org.energy -= cfg.reproduction_cost
+                dx, dy = self.rng.choice(NEIGHBOURS)
+                cx, cy = self.grid.wrap(org.x + dx, org.y + dy)
+                newborns.append(Organism(self._next_id, cx, cy, cfg.offspring_energy))
+                self._next_id += 1
+        survivors = [o for o in self.organisms if o.energy > 0]
+        self.deaths = len(self.organisms) - len(survivors)
+        self.births = len(newborns)
+        self.organisms = survivors + newborns
         self.grid.regrow()
         self.tick += 1
 
@@ -58,6 +71,8 @@ class World:
             "population": n,
             "mean_energy": mean_energy,
             "total_food": self.grid.total_food(),
+            "births": self.births,
+            "deaths": self.deaths,
         }
 
     def snapshot(self) -> dict[str, object]:

@@ -4,6 +4,8 @@ from evoworld.food import FoodGrid
 
 # The five legal moves: stay, right, left, down, up.
 MOVES: list[tuple[int, int]] = [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)]
+# The four neighbouring cells (a move without "stay").
+NEIGHBOURS: list[tuple[int, int]] = MOVES[1:]
 
 
 def _sign(n: int) -> int:

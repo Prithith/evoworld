@@ -10,7 +10,7 @@ from pathlib import Path
 from evoworld.config import WorldConfig
 from evoworld.world import World
 
-FIELDS = ["tick", "population", "mean_energy", "total_food"]
+FIELDS = ["tick", "population", "mean_energy", "total_food", "births", "deaths"]
 
 
 def main() -> None:
@@ -25,7 +25,10 @@ def main() -> None:
     out = args.out or Path("outputs") / f"run_seed{args.seed}.csv"
     out.parent.mkdir(parents=True, exist_ok=True)
 
-    print(f"{'tick':>6} {'pop':>5} {'mean_energy':>12} {'total_food':>11}")
+    print(
+        f"{'tick':>6} {'pop':>5} {'births':>7} {'deaths':>7} "
+        f"{'mean_energy':>12} {'total_food':>11}"
+    )
     with out.open("w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=FIELDS)
         writer.writeheader()
@@ -35,6 +38,7 @@ def main() -> None:
             if int(s["tick"]) % args.every == 0:
                 print(
                     f"{int(s['tick']):>6} {int(s['population']):>5} "
+                    f"{int(s['births']):>7} {int(s['deaths']):>7} "
                     f"{s['mean_energy']:>12.2f} {s['total_food']:>11.1f}"
                 )
             world.step()

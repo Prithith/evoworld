@@ -40,3 +40,11 @@ environmental change.
 - Coordinates are (x, y): x is the column, y is the row. They wrap modulo
   grid_size, so negative values and values >= grid_size are valid inputs.
 - Every cell starts full (food_cap). No randomness is used to set up food.
+
+## Reproduction (Stage 2)
+After eating and paying metabolism, an organism with energy >= reproduction_threshold
+pays reproduction_cost and spawns one offspring with offspring_energy on a random
+neighbouring cell. Newborns do not act in their birth tick. reproduction_cost must be
+>= offspring_energy (no energy is created) and reproduction_threshold > reproduction_cost.
+Births and deaths are recorded per tick. Food threshold: a cell counts as food only
+if it holds at least food_threshold.

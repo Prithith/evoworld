@@ -35,6 +35,9 @@ class WorldConfig:
     metabolism_cost: float = 0.2
     vision_radius: int = 3
     food_threshold: float = 1.0
+    reproduction_threshold: float = 20.0
+    reproduction_cost: float = 12.0
+    offspring_energy: float = 10.0
 
     def __post_init__(self) -> None:
         _check_int("seed", self.seed)
@@ -47,11 +50,29 @@ class WorldConfig:
         _check_number("metabolism_cost", self.metabolism_cost, 0, allow_equal=True)
         _check_int("vision_radius", self.vision_radius, minimum=0)
         _check_number("food_threshold", self.food_threshold, 0, allow_equal=True)
+        _check_number(
+            "reproduction_threshold", self.reproduction_threshold, 0, allow_equal=False
+        )
+        _check_number("reproduction_cost", self.reproduction_cost, 0, allow_equal=False)
+        _check_number("offspring_energy", self.offspring_energy, 0, allow_equal=False)
         if 2 * self.vision_radius >= self.grid_size:
             raise ValueError(
                 "vision_radius must be less than half of grid_size so the "
                 f"vision window never wraps onto itself, got vision_radius="
                 f"{self.vision_radius}, grid_size={self.grid_size}"
+            )
+
+        if self.reproduction_cost < self.offspring_energy:
+            raise ValueError(
+                "reproduction_cost must be >= offspring_energy: reproduction "
+                "may not create energy, got reproduction_cost="
+                f"{self.reproduction_cost}, offspring_energy={self.offspring_energy}"
+            )
+        if self.reproduction_threshold <= self.reproduction_cost:
+            raise ValueError(
+                "reproduction_threshold must be > reproduction_cost so a parent "
+                f"survives reproducing, got {self.reproduction_threshold} <= "
+                f"{self.reproduction_cost}"
             )
 
     def to_dict(self) -> dict[str, int | float]:

@@ -89,3 +89,13 @@ def test_vision_window_may_not_wrap_onto_itself():
     with pytest.raises(ValueError, match="vision_radius"):
         WorldConfig(seed=1, grid_size=6, vision_radius=3)
     WorldConfig(seed=1, grid_size=7, vision_radius=3)
+
+
+def test_reproduction_may_not_create_energy():
+    with pytest.raises(ValueError, match="reproduction_cost"):
+        WorldConfig(seed=1, reproduction_cost=8.0, offspring_energy=10.0)
+
+
+def test_parent_must_survive_reproducing():
+    with pytest.raises(ValueError, match="reproduction_threshold"):
+        WorldConfig(seed=1, reproduction_threshold=12.0, reproduction_cost=12.0)
