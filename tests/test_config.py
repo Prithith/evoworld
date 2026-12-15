@@ -64,3 +64,19 @@ def test_wrong_types_raise_type_error(field, value):
 def test_round_trip_through_plain_data():
     cfg = WorldConfig(seed=7, grid_size=12, move_cost=1.0)
     assert WorldConfig(**cfg.to_dict()) == cfg
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"grid_size": 2},
+        {"regrowth_rate": 0},
+        {"initial_organisms": 0},
+        {"move_cost": 0},
+        {"metabolism_cost": 0},
+        {"vision_radius": 0},
+        {"food_cap": 0.001},
+        {"initial_energy": 0.001},
+    ],
+)
+def test_boundary_values_are_accepted(overrides):
+    WorldConfig(seed=1, **overrides)
