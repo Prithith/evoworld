@@ -1,0 +1,66 @@
+import math
+
+import pytest
+
+from evoworld.config import WorldConfig
+
+
+def test_defaults_are_valid():
+    cfg = WorldConfig(seed=1)
+    assert cfg.grid_size == 30
+    assert cfg.move_cost == 0.5
+
+
+def test_config_is_immutable():
+    cfg = WorldConfig(seed=1)
+    with pytest.raises(AttributeError):
+        setattr(cfg, "grid_size", 5)  # noqa: B010
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("grid_size", 0),
+        ("grid_size", 1),
+        ("grid_size", -5),
+        ("food_cap", 0),
+        ("food_cap", math.inf),
+        ("regrowth_rate", -0.1),
+        ("initial_organisms", -1),
+        ("initial_energy", 0),
+        ("move_cost", -0.5),
+        ("move_cost", math.nan),
+        ("metabolism_cost", -0.1),
+        ("vision_radius", -1),
+    ],
+)
+def test_invalid_values_raise_value_error(field, value):
+    kwargs = {"seed": 1}
+    kwargs[field] = value
+    with pytest.raises(ValueError, match=field):
+        WorldConfig(**kwargs)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("grid_size", 10.0),
+        ("grid_size", "30"),
+        ("grid_size", True),
+        ("initial_organisms", 2.5),
+        ("move_cost", "0.5"),
+        ("move_cost", True),
+        ("seed", None),
+        ("seed", True),
+    ],
+)
+def test_wrong_types_raise_type_error(field, value):
+    kwargs = {"seed": 1}
+    kwargs[field] = value
+    with pytest.raises(TypeError, match=field):
+        WorldConfig(**kwargs)
+
+
+def test_round_trip_through_plain_data():
+    cfg = WorldConfig(seed=7, grid_size=12, move_cost=1.0)
+    assert WorldConfig(**cfg.to_dict()) == cfg
