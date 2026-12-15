@@ -1,0 +1,37 @@
+# EvoWorld Model Specification (Stage 1 draft)
+
+## Purpose
+A minimal ecosystem with a reactive baseline organism. Stage 1 contains no
+reproduction, inheritance, memory or learning.
+
+## Entities and state
+- **World**: square grid, wrapping at the edges. Each cell stores a food amount
+  in [0, food_cap].
+- **Organism**: id, position (x, y), energy.
+
+## Time and order
+Discrete ticks. Within a tick, organisms act one at a time in an order
+shuffled with the run's seeded RNG.
+
+## Organism rules (per tick)
+1. Choose a move: one of the 4 neighbouring cells or stay. Reactive rule: if
+   food is visible within the vision radius, step toward the nearest food cell;
+   otherwise choose uniformly at random. Ties are broken with the seeded RNG.
+2. Pay the move cost if the organism moved.
+3. Eat: gain energy equal to all food on the current cell; that cell becomes 0.
+4. Pay the metabolism cost.
+5. If energy <= 0 after all organisms have acted, the organism is removed.
+
+## Environment rules (per tick, after organisms act)
+Each cell regrows by regrowth_rate, capped at food_cap.
+
+## Parameters (all configurable, none hard-coded)
+grid_size, food_cap, regrowth_rate, initial_organisms, initial_energy,
+move_cost, metabolism_cost, vision_radius, seed.
+
+## Reproducibility
+One independent seeded RNG per run. Metrics and viewers are read-only.
+
+## Not modelled (yet)
+Reproduction, inheritance, mutation, memory, learning, communication,
+environmental change.
