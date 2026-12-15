@@ -5,7 +5,12 @@ from evoworld.food import FoodGrid
 
 
 def make_grid(**overrides):
-    params = {"grid_size": 5, "food_cap": 5.0, "regrowth_rate": 0.05}
+    params = {
+        "grid_size": 5,
+        "vision_radius": 1,
+        "food_cap": 5.0,
+        "regrowth_rate": 0.05,
+    }
     params.update(overrides)
     return FoodGrid(WorldConfig(seed=1, **params))
 

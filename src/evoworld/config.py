@@ -34,6 +34,7 @@ class WorldConfig:
     move_cost: float = 0.5
     metabolism_cost: float = 0.2
     vision_radius: int = 3
+    food_threshold: float = 1.0
 
     def __post_init__(self) -> None:
         _check_int("seed", self.seed)
@@ -45,6 +46,13 @@ class WorldConfig:
         _check_number("move_cost", self.move_cost, 0, allow_equal=True)
         _check_number("metabolism_cost", self.metabolism_cost, 0, allow_equal=True)
         _check_int("vision_radius", self.vision_radius, minimum=0)
+        _check_number("food_threshold", self.food_threshold, 0, allow_equal=True)
+        if 2 * self.vision_radius >= self.grid_size:
+            raise ValueError(
+                "vision_radius must be less than half of grid_size so the "
+                f"vision window never wraps onto itself, got vision_radius="
+                f"{self.vision_radius}, grid_size={self.grid_size}"
+            )
 
     def to_dict(self) -> dict[str, int | float]:
         return asdict(self)

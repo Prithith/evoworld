@@ -32,6 +32,7 @@ def test_config_is_immutable():
         ("move_cost", math.nan),
         ("metabolism_cost", -0.1),
         ("vision_radius", -1),
+        ("food_threshold", -0.5),
     ],
 )
 def test_invalid_values_raise_value_error(field, value):
@@ -65,18 +66,26 @@ def test_round_trip_through_plain_data():
     cfg = WorldConfig(seed=7, grid_size=12, move_cost=1.0)
     assert WorldConfig(**cfg.to_dict()) == cfg
 
+
 @pytest.mark.parametrize(
     "overrides",
     [
-        {"grid_size": 2},
+        {"grid_size": 2, "vision_radius": 0},
         {"regrowth_rate": 0},
         {"initial_organisms": 0},
         {"move_cost": 0},
         {"metabolism_cost": 0},
         {"vision_radius": 0},
+        {"food_threshold": 0},
         {"food_cap": 0.001},
         {"initial_energy": 0.001},
     ],
 )
 def test_boundary_values_are_accepted(overrides):
     WorldConfig(seed=1, **overrides)
+
+
+def test_vision_window_may_not_wrap_onto_itself():
+    with pytest.raises(ValueError, match="vision_radius"):
+        WorldConfig(seed=1, grid_size=6, vision_radius=3)
+    WorldConfig(seed=1, grid_size=7, vision_radius=3)
