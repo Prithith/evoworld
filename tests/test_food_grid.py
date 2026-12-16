@@ -8,6 +8,7 @@ def make_grid(**overrides):
     params = {
         "grid_size": 5,
         "vision_radius": 1,
+        "vision_max": 2,
         "food_cap": 5.0,
         "regrowth_rate": 0.05,
     }

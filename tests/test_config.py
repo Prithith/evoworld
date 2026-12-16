@@ -32,7 +32,11 @@ def test_config_is_immutable():
         ("move_cost", math.nan),
         ("metabolism_cost", -0.1),
         ("vision_radius", -1),
+        ("vision_max", -1),
         ("food_threshold", -0.5),
+        ("mutation_rate", -0.1),
+        ("mutation_rate", 1.5),
+        ("vision_cost", -0.1),
     ],
 )
 def test_invalid_values_raise_value_error(field, value):
@@ -63,19 +67,22 @@ def test_wrong_types_raise_type_error(field, value):
 
 
 def test_round_trip_through_plain_data():
-    cfg = WorldConfig(seed=7, grid_size=12, move_cost=1.0)
+    cfg = WorldConfig(seed=7, grid_size=12, vision_max=3, move_cost=1.0)
     assert WorldConfig(**cfg.to_dict()) == cfg
 
 
 @pytest.mark.parametrize(
     "overrides",
     [
-        {"grid_size": 2, "vision_radius": 0},
+        {"grid_size": 2, "vision_radius": 0, "vision_max": 0},
         {"regrowth_rate": 0},
         {"initial_organisms": 0},
         {"move_cost": 0},
         {"metabolism_cost": 0},
         {"vision_radius": 0},
+        {"mutation_rate": 0},
+        {"mutation_rate": 1},
+        {"vision_cost": 0},
         {"food_threshold": 0},
         {"food_cap": 0.001},
         {"initial_energy": 0.001},
@@ -86,9 +93,14 @@ def test_boundary_values_are_accepted(overrides):
 
 
 def test_vision_window_may_not_wrap_onto_itself():
+    with pytest.raises(ValueError, match="vision_max"):
+        WorldConfig(seed=1, grid_size=6, vision_radius=0, vision_max=3)
+    WorldConfig(seed=1, grid_size=7, vision_radius=0, vision_max=3)
+
+
+def test_founding_vision_may_not_exceed_the_maximum():
     with pytest.raises(ValueError, match="vision_radius"):
-        WorldConfig(seed=1, grid_size=6, vision_radius=3)
-    WorldConfig(seed=1, grid_size=7, vision_radius=3)
+        WorldConfig(seed=1, vision_radius=5, vision_max=4)
 
 
 def test_reproduction_may_not_create_energy():

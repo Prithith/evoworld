@@ -16,11 +16,11 @@ def main() -> None:
         rows = list(csv.DictReader(f))
     ticks = [float(r["tick"]) for r in rows]
 
-    fig, axes = plt.subplots(3, 1, figsize=(8, 8), sharex=True)
+    fig, axes = plt.subplots(4, 1, figsize=(8, 10), sharex=True)
     for ax, field, label in zip(
         axes,
-        ["population", "mean_energy", "total_food"],
-        ["Population", "Mean energy", "Total food"],
+        ["population", "mean_energy", "mean_vision", "total_food"],
+        ["Population", "Mean energy", "Mean vision", "Total food"],
         strict=True,
     ):
         ax.plot(ticks, [float(r[field]) for r in rows])

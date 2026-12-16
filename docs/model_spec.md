@@ -48,3 +48,8 @@ neighbouring cell. Newborns do not act in their birth tick. reproduction_cost mu
 >= offspring_energy (no energy is created) and reproduction_threshold > reproduction_cost.
 Births and deaths are recorded per tick. Food threshold: a cell counts as food only
 if it holds at least food_threshold.
+## Heritable vision (Stage 3)
+Each organism has an inherited vision (Manhattan radius). Founders start at
+vision_radius. At birth, with probability mutation_rate, the child's vision
+differs from its parent's by +-1, clamped to [0, vision_max]. Each tick costs
+metabolism_cost + vision_cost * vision. Means over an extinct population are NaN.

@@ -33,11 +33,14 @@ class WorldConfig:
     initial_energy: float = 10.0
     move_cost: float = 0.5
     metabolism_cost: float = 0.2
-    vision_radius: int = 3
+    vision_radius: int = 3  # vision of the founding organisms
+    vision_max: int = 8  # upper bound for evolved vision
     food_threshold: float = 1.0
     reproduction_threshold: float = 20.0
     reproduction_cost: float = 12.0
     offspring_energy: float = 10.0
+    mutation_rate: float = 0.1
+    vision_cost: float = 0.0
 
     def __post_init__(self) -> None:
         _check_int("seed", self.seed)
@@ -55,13 +58,22 @@ class WorldConfig:
         )
         _check_number("reproduction_cost", self.reproduction_cost, 0, allow_equal=False)
         _check_number("offspring_energy", self.offspring_energy, 0, allow_equal=False)
-        if 2 * self.vision_radius >= self.grid_size:
+        _check_int("vision_max", self.vision_max, minimum=0)
+        if self.vision_radius > self.vision_max:
             raise ValueError(
-                "vision_radius must be less than half of grid_size so the "
-                f"vision window never wraps onto itself, got vision_radius="
-                f"{self.vision_radius}, grid_size={self.grid_size}"
+                f"vision_radius must be <= vision_max, got vision_radius="
+                f"{self.vision_radius}, vision_max={self.vision_max}"
             )
-
+        if 2 * self.vision_max >= self.grid_size:
+            raise ValueError(
+                "vision_max must be less than half of grid_size so the vision "
+                f"window never wraps onto itself, got vision_max={self.vision_max}, "
+                f"grid_size={self.grid_size}"
+            )
+        _check_number("mutation_rate", self.mutation_rate, 0, allow_equal=True)
+        if self.mutation_rate > 1:
+            raise ValueError(f"mutation_rate must be <= 1, got {self.mutation_rate}")
+        _check_number("vision_cost", self.vision_cost, 0, allow_equal=True)
         if self.reproduction_cost < self.offspring_energy:
             raise ValueError(
                 "reproduction_cost must be >= offspring_energy: reproduction "

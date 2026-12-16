@@ -7,8 +7,17 @@ from evoworld.organism import Organism
 from evoworld.world import World
 
 
+def organism(i, x, y, energy, vision=3):
+    return Organism(i, x, y, energy, vision)
+
+
 def make_world(organisms, **overrides):
-    params = {"grid_size": 10, "vision_radius": 3, "regrowth_rate": 0.05}
+    params = {
+        "grid_size": 10,
+        "vision_radius": 3,
+        "vision_max": 4,
+        "regrowth_rate": 0.05,
+    }
     params.update(overrides)
     return World(WorldConfig(seed=1, **params), organisms=organisms)
 
@@ -20,7 +29,7 @@ def empty_the_grid(world):
 
 
 def test_organism_on_food_stays_eats_and_pays_metabolism():
-    world = make_world([Organism(0, 2, 2, 10.0)])
+    world = make_world([organism(0, 2, 2, 10.0)])
     world.step()
     org = world.organisms[0]
     assert (org.x, org.y) == (2, 2)  # food underfoot, so no move
@@ -29,7 +38,7 @@ def test_organism_on_food_stays_eats_and_pays_metabolism():
 
 
 def test_moving_costs_energy_and_reaches_adjacent_food():
-    world = make_world([Organism(0, 2, 2, 10.0)])
+    world = make_world([organism(0, 2, 2, 10.0)])
     world.grid.take(2, 2)  # nothing underfoot; all 4 neighbours are full
     world.step()
     org = world.organisms[0]
@@ -38,7 +47,7 @@ def test_moving_costs_energy_and_reaches_adjacent_food():
 
 
 def test_organism_steps_toward_the_only_visible_food():
-    world = make_world([Organism(0, 0, 0, 10.0)])
+    world = make_world([organism(0, 0, 0, 10.0)])
     empty_the_grid(world)
     world.grid.regrow()  # regrowth 0.05 is below the food threshold
     world.grid._cells[0][3] = 5.0  # single food cell at (x=3, y=0)
@@ -47,7 +56,7 @@ def test_organism_steps_toward_the_only_visible_food():
 
 
 def test_organism_sees_food_across_the_wrapping_edge():
-    world = make_world([Organism(0, 0, 0, 10.0)])
+    world = make_world([organism(0, 0, 0, 10.0)])
     empty_the_grid(world)
     world.grid._cells[0][9] = 5.0  # (x=9, y=0) is one step left of (0, 0)
     world.step()
@@ -55,7 +64,7 @@ def test_organism_sees_food_across_the_wrapping_edge():
 
 
 def test_organism_with_no_energy_left_is_removed():
-    world = make_world([Organism(0, 5, 5, 0.1)], regrowth_rate=0)
+    world = make_world([organism(0, 5, 5, 0.1)], regrowth_rate=0)
     empty_the_grid(world)
     world.step()
     assert world.organisms == []
@@ -87,7 +96,7 @@ def test_snapshot_is_plain_json_data():
 
 
 def test_parent_above_threshold_reproduces_once_and_pays_the_cost():
-    world = make_world([Organism(0, 5, 5, 30.0)])
+    world = make_world([organism(0, 5, 5, 30.0)])
     world.step()
     parent, child = world.organisms
     assert parent.energy == pytest.approx(30.0 + 5.0 - 0.2 - 12.0)
@@ -97,7 +106,7 @@ def test_parent_above_threshold_reproduces_once_and_pays_the_cost():
 
 
 def test_organism_below_threshold_does_not_reproduce():
-    world = make_world([Organism(0, 5, 5, 10.0)])  # 10 + 5 - 0.2 = 14.8 < 20
+    world = make_world([organism(0, 5, 5, 10.0)])  # 10 + 5 - 0.2 = 14.8 < 20
     world.step()
     assert len(world.organisms) == 1
     assert world.births == 0
@@ -109,3 +118,29 @@ def test_births_and_deaths_account_for_the_population_change():
         before = len(world.organisms)
         world.step()
         assert len(world.organisms) == before + world.births - world.deaths
+
+
+def test_vision_costs_energy_every_tick():
+    world = make_world([organism(0, 2, 2, 10.0, vision=3)], vision_cost=0.1)
+    world.step()  # food underfoot: no move, eat 5, pay 0.2 + 3 * 0.1
+    assert world.organisms[0].energy == pytest.approx(10.0 + 5.0 - 0.2 - 0.3)
+
+
+def test_child_inherits_vision_when_mutation_is_off():
+    world = make_world([organism(0, 5, 5, 30.0, vision=2)], mutation_rate=0.0)
+    world.step()
+    assert [o.vision for o in world.organisms] == [2, 2]
+
+
+def test_mutation_changes_vision_by_one_and_respects_the_bounds():
+    for seed in range(30):
+        config = WorldConfig(
+            seed=seed,
+            grid_size=10,
+            vision_radius=0,
+            vision_max=2,
+            mutation_rate=1.0,
+        )
+        world = World(config, organisms=[organism(0, 5, 5, 30.0, vision=0)])
+        world.step()
+        assert world.organisms[1].vision in (0, 1)  # -1 is clamped to 0
