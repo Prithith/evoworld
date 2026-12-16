@@ -10,6 +10,14 @@ import pytest
 from evoworld.config import WorldConfig
 from evoworld.world import World
 
+PATCHES = {
+    "patch_count": 4,
+    "patch_size": 5,
+    "regrowth_rate": 0.3,
+    "vision_radius": 2,
+    "mutation_rate": 0.0,
+}
+
 GOLDEN = [
     (
         {"seed": 1},
@@ -29,6 +37,24 @@ GOLDEN = [
         62,
         "a6f2efe35a606535b7ed832d2675ae705de7c2f41ba5ca251df4a08e6a233ebb",
     ),
+    (
+        {"seed": 1, "mind": "memory", "change_interval": 100, **PATCHES},
+        600,
+        50,
+        "65504076c04f5fc68f0ef8f240aff9750e5b3eabad07d807bcfb491efed634be",
+    ),
+    (
+        {"seed": 2, "mind": "learner", "change_interval": 100, **PATCHES},
+        600,
+        0,
+        "6e5b18e39d3adf341dc59105d363b8e65bced71690dc9fd3859846d58deb1dfa",
+    ),
+    (
+        {"seed": 3, "mind": "reactive", "change_interval": 0, **PATCHES},
+        600,
+        39,
+        "9dc5efe8cb398c60b3674cf35bb0269a123f91804c8944e8c9c5028b8db187be",
+    ),
 ]
 
 
@@ -36,6 +62,15 @@ GOLDEN = [
 def test_model_output_matches_the_recorded_run(overrides, ticks, population, digest):
     world = World(WorldConfig(**overrides))
     world.run(ticks)
-    snapshot = json.dumps(world.snapshot(), sort_keys=True).encode()
+    snap = world.snapshot()
+    state = {
+        "tick": snap["tick"],
+        "food": snap["food"],
+        "organisms": [
+            {k: o[k] for k in ("id", "x", "y", "energy", "vision")}
+            for o in snap["organisms"]
+        ],
+    }
+    snapshot = json.dumps(state, sort_keys=True).encode()
     assert len(world.organisms) == population
     assert hashlib.sha256(snapshot).hexdigest() == digest

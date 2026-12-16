@@ -56,3 +56,12 @@ def test_summary_counts_extinct_runs_instead_of_averaging_them():
     assert (entry["runs"], entry["extinct"], entry["mean"]) == (2, 1, 2.0)
     with pytest.raises(ValueError):
         bootstrap_ci([])
+
+
+def test_summary_can_count_extinct_runs_as_zero_population():
+    rows = [
+        {"condition": "a", "seed": 1, "extinct": 0, "mean_population": 40.0},
+        {"condition": "a", "seed": 2, "extinct": 1, "mean_population": 0.0},
+    ]
+    (entry,) = summarize(rows, "mean_population", include_extinct=True)
+    assert entry["mean"] == 20.0

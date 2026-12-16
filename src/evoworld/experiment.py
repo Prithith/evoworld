@@ -22,7 +22,7 @@ from evoworld.config import WorldConfig
 from evoworld.rng import make_rng
 from evoworld.world import World
 
-Overrides = dict[str, int | float]
+Overrides = dict[str, int | float | str]
 Row = dict[str, float | int | str]
 _Job = tuple[str, Overrides, int, int, int]
 
@@ -151,25 +151,31 @@ def bootstrap_ci(
     return low, high
 
 
-def summarize(rows: list[Row], metric: str) -> list[dict[str, float | int | str]]:
+def summarize(
+    rows: list[Row], metric: str, *, include_extinct: bool = False
+) -> list[dict[str, float | int | str]]:
     """Per condition: runs, extinctions, and the metric's mean with a 95% CI.
 
-    Extinct runs are counted but never averaged into the metric.
+    By default extinct runs are counted but not averaged into the metric (right
+    for traits such as vision, which are undefined without a population). Use
+    include_extinct=True for outcomes such as population size, where an extinct
+    run is a genuine zero and leaving it out would hide the failures.
     """
     labels = list(dict.fromkeys(str(r["condition"]) for r in rows))
     summary: list[dict[str, float | int | str]] = []
     for label in labels:
         cell = [r for r in rows if r["condition"] == label]
         alive = [float(r[metric]) for r in cell if not r["extinct"]]
+        used = [float(r[metric]) for r in cell if include_extinct or not r["extinct"]]
         entry: dict[str, float | int | str] = {
             "condition": label,
             "runs": len(cell),
             "extinct": len(cell) - len(alive),
             "alive": len(alive),
         }
-        if alive:
-            low, high = bootstrap_ci(alive)
-            entry.update(mean=mean(alive), ci_low=low, ci_high=high)
+        if used:
+            low, high = bootstrap_ci(used)
+            entry.update(mean=mean(used), ci_low=low, ci_high=high)
         else:
             entry.update(mean=math.nan, ci_low=math.nan, ci_high=math.nan)
         summary.append(entry)

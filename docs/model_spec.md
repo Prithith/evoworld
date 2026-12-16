@@ -53,3 +53,12 @@ Each organism has an inherited vision (Manhattan radius). Founders start at
 vision_radius. At birth, with probability mutation_rate, the child's vision
 differs from its parent's by +-1, clamped to [0, vision_max]. Each tick costs
 metabolism_cost + vision_cost * vision. Means over an extinct population are NaN.
+## Patchy environment and minds (Stage 5)
+With patch_count > 0 food regrows only inside patch_count square patches of side
+patch_size (wrapping); initial food exists only there. Every change_interval ticks
+(0 = never) the patches jump to new random positions, drawn from an environment
+stream separate from the organisms' stream. Minds: reactive (wander), memory
+(go to nearest remembered food site; 5 slots, FIFO; forget sites that are empty),
+learner (per-region value updated by learning_rate * (food eaten - value); head for
+the best region; explore with probability exploration_rate). Memory and learned
+values are not inherited. Costs: memory_cost per slot per tick, learning_cost per tick.

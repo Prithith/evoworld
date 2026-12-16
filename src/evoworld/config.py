@@ -9,6 +9,9 @@ def _check_int(name: str, value: object, minimum: int | None = None) -> None:
         raise ValueError(f"{name} must be >= {minimum}, got {value}")
 
 
+MINDS = ("reactive", "memory", "learner")
+
+
 def _check_number(
     name: str, value: object, minimum: float, *, allow_equal: bool
 ) -> None:
@@ -41,6 +44,19 @@ class WorldConfig:
     offspring_energy: float = 10.0
     mutation_rate: float = 0.1
     vision_cost: float = 0.0
+    # Environment: 0 patches means food regrows everywhere (Stages 1-4).
+    patch_count: int = 0
+    patch_size: int = 8
+    change_interval: int = 0  # ticks between patch relocations; 0 = never move
+    # Minds: "reactive", "memory" (remembers food sites) or "learner" (learns
+    # where food is, by region, from reward).
+    mind: str = "reactive"
+    memory_capacity: int = 5
+    memory_cost: float = 0.0  # energy per memory slot per tick
+    learning_cost: float = 0.0  # energy per tick
+    learning_rate: float = 0.2
+    exploration_rate: float = 0.1
+    region_size: int = 5
 
     def __post_init__(self) -> None:
         _check_int("seed", self.seed)
@@ -74,6 +90,29 @@ class WorldConfig:
         if self.mutation_rate > 1:
             raise ValueError(f"mutation_rate must be <= 1, got {self.mutation_rate}")
         _check_number("vision_cost", self.vision_cost, 0, allow_equal=True)
+        _check_int("patch_count", self.patch_count, minimum=0)
+        _check_int("patch_size", self.patch_size, minimum=1)
+        _check_int("change_interval", self.change_interval, minimum=0)
+        if not isinstance(self.mind, str):
+            raise TypeError(f"mind must be a str, got {type(self.mind).__name__}")
+        if self.mind not in MINDS:
+            raise ValueError(f"mind must be one of {MINDS}, got {self.mind!r}")
+        _check_int("memory_capacity", self.memory_capacity, minimum=1)
+        _check_number("memory_cost", self.memory_cost, 0, allow_equal=True)
+        _check_number("learning_cost", self.learning_cost, 0, allow_equal=True)
+        _check_number("learning_rate", self.learning_rate, 0, allow_equal=False)
+        _check_number("exploration_rate", self.exploration_rate, 0, allow_equal=True)
+        _check_int("region_size", self.region_size, minimum=1)
+        for name in ("learning_rate", "exploration_rate"):
+            if getattr(self, name) > 1:
+                raise ValueError(f"{name} must be <= 1, got {getattr(self, name)}")
+        # These sizes only matter when the feature that uses them is switched on.
+        if self.patch_count > 0 and self.patch_size > self.grid_size:
+            raise ValueError(f"patch_size must be <= grid_size, got {self.patch_size}")
+        if self.mind == "learner" and self.region_size > self.grid_size:
+            raise ValueError(
+                f"region_size must be <= grid_size, got {self.region_size}"
+            )
         if self.reproduction_cost < self.offspring_energy:
             raise ValueError(
                 "reproduction_cost must be >= offspring_energy: reproduction "
@@ -87,5 +126,5 @@ class WorldConfig:
                 f"{self.reproduction_cost}"
             )
 
-    def to_dict(self) -> dict[str, int | float]:
+    def to_dict(self) -> dict[str, int | float | str]:
         return asdict(self)

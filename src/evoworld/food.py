@@ -34,6 +34,8 @@ class FoodGrid:
         self._cells: list[list[float]] = [
             [self._food_cap] * self._size for _ in range(self._size)
         ]
+        # None: every cell regrows. Otherwise only cells marked True regrow.
+        self._fertile: list[list[bool]] | None = None
 
     @property
     def size(self) -> int:
@@ -53,10 +55,36 @@ class FoodGrid:
         self._cells[y][x] = 0.0
         return amount
 
+    def set_fertile(self, cells: set[tuple[int, int]]) -> None:
+        """Only the given (x, y) cells regrow from now on."""
+        self._fertile = [
+            [(x, y) in cells for x in range(self._size)] for y in range(self._size)
+        ]
+
+    def clear_unfertile(self) -> None:
+        """Remove all food from cells that do not regrow."""
+        if self._fertile is None:
+            return
+        for row, mask in zip(self._cells, self._fertile, strict=True):
+            for x in range(self._size):
+                if not mask[x]:
+                    row[x] = 0.0
+
+    def fertile_snapshot(self) -> list[list[bool]] | None:
+        if self._fertile is None:
+            return None
+        return [list(row) for row in self._fertile]
+
     def regrow(self) -> None:
-        for row in self._cells:
+        if self._fertile is None:
+            for row in self._cells:
+                for x, amount in enumerate(row):
+                    row[x] = min(self._food_cap, amount + self._regrowth_rate)
+            return
+        for row, mask in zip(self._cells, self._fertile, strict=True):
             for x, amount in enumerate(row):
-                row[x] = min(self._food_cap, amount + self._regrowth_rate)
+                if mask[x]:
+                    row[x] = min(self._food_cap, amount + self._regrowth_rate)
 
     def nearest_food(
         self, x: int, y: int, radius: int, threshold: float

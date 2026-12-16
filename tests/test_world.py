@@ -144,3 +144,112 @@ def test_mutation_changes_vision_by_one_and_respects_the_bounds():
         world = World(config, organisms=[organism(0, 5, 5, 30.0, vision=0)])
         world.step()
         assert world.organisms[1].vision in (0, 1)  # -1 is clamped to 0
+
+
+def patch_world(**overrides):
+    params = {
+        "grid_size": 12,
+        "vision_max": 3,
+        "vision_radius": 2,
+        "patch_count": 1,
+        "patch_size": 3,
+        "initial_organisms": 0,
+    }
+    params.update(overrides)
+    return World(WorldConfig(seed=1, **params))
+
+
+def test_food_exists_and_regrows_only_inside_patches():
+    world = patch_world(regrowth_rate=0.5)
+    fertile = world.snapshot()["fertile"]
+    cells = [(x, y) for y in range(12) for x in range(12) if fertile[y][x]]
+    assert len(cells) == 9
+    assert world.grid.total_food() == pytest.approx(9 * 5.0)  # nothing outside
+    x, y = cells[0]
+    world.grid.take(x, y)
+    outside = next((x, y) for y in range(12) for x in range(12) if not fertile[y][x])
+    world.grid.regrow()
+    assert world.grid.food_at(x, y) == pytest.approx(0.5)
+    assert world.grid.food_at(*outside) == 0.0
+
+
+def test_patches_jump_on_schedule_and_never_when_static():
+    moving = patch_world(change_interval=5)
+    before = moving.snapshot()["fertile"]
+    moving.run(4)
+    assert moving.snapshot()["fertile"] == before
+    moving.run(1)  # tick 5: the patch jumps
+    assert moving.snapshot()["fertile"] != before
+
+    static = patch_world(change_interval=0)
+    before = static.snapshot()["fertile"]
+    static.run(30)
+    assert static.snapshot()["fertile"] == before
+
+
+def test_environment_does_not_disturb_the_organisms_random_stream():
+    # Same seed: initial organism placement is identical with or without patches.
+    plain = World(WorldConfig(seed=7, grid_size=12, vision_max=3, vision_radius=2))
+    patchy = World(
+        WorldConfig(seed=7, grid_size=12, vision_max=3, vision_radius=2, patch_count=2)
+    )
+    assert [(o.x, o.y) for o in plain.organisms] == [
+        (o.x, o.y) for o in patchy.organisms
+    ]
+
+
+def test_memory_organism_heads_for_a_remembered_site_and_forgets_empty_ones():
+    world = make_world([], mind="memory")
+    empty_the_grid(world)
+    org = organism(0, 0, 0, 10.0, vision=1)
+    org.memory = [(3, 0)]
+    world.organisms = [org]
+    world.step()
+    assert (org.x, org.y) == (1, 0)  # one step toward the site
+
+    org.x, org.y, org.memory = 3, 0, [(3, 0)]
+    world.step()  # standing on the site, but it holds no food any more
+    assert org.memory == []
+
+
+def test_memory_site_is_wrapped_the_short_way_round():
+    world = make_world([], mind="memory")
+    empty_the_grid(world)
+    org = organism(0, 0, 0, 10.0, vision=1)
+    org.memory = [(9, 0)]  # one step left across the edge of a 10-wide grid
+    world.organisms = [org]
+    world.step()
+    assert (org.x, org.y) == (9, 0)
+
+
+def test_organism_remembers_where_it_ate_and_pays_for_memory():
+    world = make_world(
+        [organism(0, 2, 2, 10.0)], mind="memory", memory_cost=0.1, memory_capacity=3
+    )
+    world.step()  # eats 5 where it stands
+    org = world.organisms[0]
+    assert org.memory == [(2, 2)]
+    assert org.energy == pytest.approx(10.0 + 5.0 - 0.2 - 3 * 0.1)
+
+
+def test_learner_value_moves_toward_the_reward_and_costs_energy():
+    world = make_world(
+        [organism(0, 2, 2, 10.0)], mind="learner", learning_cost=0.1, grid_size=20
+    )
+    world.step()
+    org = world.organisms[0]
+    assert max(org.values) == pytest.approx(0.2 * 5.0)  # learning_rate * reward
+    assert org.energy == pytest.approx(10.0 + 5.0 - 0.2 - 0.1)
+
+
+def test_learner_heads_toward_the_best_region_when_nothing_is_visible():
+    world = make_world(
+        [], mind="learner", exploration_rate=0.0, grid_size=20, vision_max=4
+    )
+    empty_the_grid(world)
+    org = organism(0, 0, 0, 10.0, vision=1)
+    org.values = [0.0] * 16
+    org.values[15] = 3.0  # region (3, 3), centred on (17, 17): 3 steps away, wrapped
+    world.organisms = [org]
+    world.step()
+    assert (org.x, org.y) == (19, 0)

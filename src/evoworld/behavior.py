@@ -12,15 +12,15 @@ def _sign(n: int) -> int:
     return 1 if n > 0 else -1
 
 
-def choose_move(
+def seek_food(
     grid: FoodGrid,
     x: int,
     y: int,
     vision_radius: int,
     food_threshold: float,
     rng: random.Random,
-) -> tuple[int, int]:
-    """Reactive rule: step toward the nearest visible food, else wander.
+) -> tuple[int, int] | None:
+    """Step toward the nearest visible food, or None if no food is visible.
 
     Vision is a diamond of Manhattan radius `vision_radius`. A cell only counts
     as food if it holds at least `food_threshold` (otherwise organisms would sit
@@ -30,10 +30,23 @@ def choose_move(
     """
     nearest = grid.nearest_food(x, y, vision_radius, food_threshold)
     if not nearest:
-        return rng.choice(MOVES)
+        return None
 
     tx, ty = rng.choice(nearest)
     if tx == 0 and ty == 0:
         return (0, 0)
     step_x = tx != 0 and (ty == 0 or rng.random() < 0.5)
     return (_sign(tx), 0) if step_x else (0, _sign(ty))
+
+
+def choose_move(
+    grid: FoodGrid,
+    x: int,
+    y: int,
+    vision_radius: int,
+    food_threshold: float,
+    rng: random.Random,
+) -> tuple[int, int]:
+    """Reactive rule: step toward the nearest visible food, else wander."""
+    step = seek_food(grid, x, y, vision_radius, food_threshold, rng)
+    return step if step is not None else rng.choice(MOVES)

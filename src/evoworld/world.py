@@ -1,10 +1,15 @@
 import math
 
-from evoworld.behavior import NEIGHBOURS, choose_move
+from evoworld.behavior import NEIGHBOURS
 from evoworld.config import WorldConfig
 from evoworld.food import FoodGrid
+from evoworld.minds import choose_move_for, learn_from_tick, mind_cost
 from evoworld.organism import Organism
 from evoworld.rng import make_rng
+
+# The environment draws from its own stream, so for a given seed every mind
+# faces the same sequence of patch positions (paired comparisons).
+ENV_STREAM_OFFSET = 1_000_003
 
 
 class World:
@@ -15,7 +20,12 @@ class World:
     ) -> None:
         self.config = config
         self.rng = make_rng(config.seed)
+        self.env_rng = make_rng(config.seed + ENV_STREAM_OFFSET)
         self.grid = FoodGrid(config)
+        if config.patch_count > 0:
+            self._place_patches()
+            self.grid.clear_unfertile()
+        self._mind_cost = mind_cost(config)
         self.tick = 0
         if organisms is None:
             size = config.grid_size
@@ -41,14 +51,16 @@ class World:
         self.rng.shuffle(order)
         newborns: list[Organism] = []
         for org in order:
-            dx, dy = choose_move(
-                self.grid, org.x, org.y, org.vision, cfg.food_threshold, self.rng
-            )
+            dx, dy = choose_move_for(org, self.grid, cfg, self.rng)
             if (dx, dy) != (0, 0):
                 org.x, org.y = self.grid.wrap(org.x + dx, org.y + dy)
                 org.energy -= cfg.move_cost
-            org.energy += self.grid.take(org.x, org.y)
-            org.energy -= cfg.metabolism_cost + cfg.vision_cost * org.vision
+            eaten = self.grid.take(org.x, org.y)
+            org.energy += eaten
+            learn_from_tick(org, eaten, cfg)
+            org.energy -= (
+                cfg.metabolism_cost + cfg.vision_cost * org.vision + self._mind_cost
+            )
             if org.energy >= cfg.reproduction_threshold:
                 org.energy -= cfg.reproduction_cost
                 dx, dy = self.rng.choice(NEIGHBOURS)
@@ -64,6 +76,25 @@ class World:
         self.organisms = survivors + newborns
         self.grid.regrow()
         self.tick += 1
+        if (
+            cfg.patch_count > 0
+            and cfg.change_interval > 0
+            and self.tick % cfg.change_interval == 0
+        ):
+            self._place_patches()
+
+    def _place_patches(self) -> None:
+        """Choose new fertile patches (squares that wrap around the edges)."""
+        cfg = self.config
+        size = cfg.grid_size
+        cells: set[tuple[int, int]] = set()
+        for _ in range(cfg.patch_count):
+            px = self.env_rng.randrange(size)
+            py = self.env_rng.randrange(size)
+            for dy in range(cfg.patch_size):
+                for dx in range(cfg.patch_size):
+                    cells.add(((px + dx) % size, (py + dy) % size))
+        self.grid.set_fertile(cells)
 
     def _mutate_vision(self, vision: int) -> int:
         """Inherit vision; with probability mutation_rate change it by +-1."""
@@ -97,6 +128,7 @@ class World:
         return {
             "tick": self.tick,
             "food": self.grid.snapshot(),
+            "fertile": self.grid.fertile_snapshot(),
             "organisms": [
                 {
                     "id": o.id,
@@ -104,6 +136,8 @@ class World:
                     "y": o.y,
                     "energy": o.energy,
                     "vision": o.vision,
+                    "memory": [list(site) for site in o.memory],
+                    "values": list(o.values),
                 }
                 for o in self.organisms
             ],
