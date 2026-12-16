@@ -1,4 +1,24 @@
+from functools import cache
+
 from evoworld.config import WorldConfig
+
+
+@cache
+def window_offsets(radius: int) -> tuple[tuple[int, int, int], ...]:
+    """Cells of a Manhattan-radius diamond as (dx, dy, distance), nearest first.
+
+    The sort is stable, so cells at equal distance stay in row-major order. That
+    order is part of the model: ties are broken by the seeded RNG choosing from
+    a list built in this order.
+    """
+    cells = [
+        (dx, dy, abs(dx) + abs(dy))
+        for dy in range(-radius, radius + 1)
+        for dx in range(-radius, radius + 1)
+        if abs(dx) + abs(dy) <= radius
+    ]
+    cells.sort(key=lambda cell: cell[2])
+    return tuple(cells)
 
 
 class FoodGrid:
@@ -37,6 +57,28 @@ class FoodGrid:
         for row in self._cells:
             for x, amount in enumerate(row):
                 row[x] = min(self._food_cap, amount + self._regrowth_rate)
+
+    def nearest_food(
+        self, x: int, y: int, radius: int, threshold: float
+    ) -> list[tuple[int, int]]:
+        """Offsets (dx, dy) of all nearest cells holding food within the radius.
+
+        A cell counts as food if it holds more than 0 and at least `threshold`.
+        Returns [] if no such cell is visible. Stops scanning at the first
+        distance that has food, since nothing farther can be nearer.
+        """
+        cells = self._cells
+        size = self._size
+        found: list[tuple[int, int]] = []
+        best = 0
+        for dx, dy, dist in window_offsets(radius):
+            if found and dist > best:
+                break
+            amount = cells[(y + dy) % size][(x + dx) % size]
+            if amount > 0 and amount >= threshold:
+                found.append((dx, dy))
+                best = dist
+        return found
 
     def total_food(self) -> float:
         return sum(sum(row) for row in self._cells)

@@ -28,21 +28,7 @@ def choose_move(
     and between the two axes of a diagonal target, are broken with the run's
     seeded RNG so no direction is favoured.
     """
-    best = vision_radius + 1
-    nearest: list[tuple[int, int]] = []
-    for dy in range(-vision_radius, vision_radius + 1):
-        for dx in range(-vision_radius, vision_radius + 1):
-            dist = abs(dx) + abs(dy)
-            if dist > vision_radius:
-                continue
-            food = grid.food_at(x + dx, y + dy)
-            if food <= 0 or food < food_threshold:
-                continue
-            if dist < best:
-                best, nearest = dist, [(dx, dy)]
-            elif dist == best:
-                nearest.append((dx, dy))
-
+    nearest = grid.nearest_food(x, y, vision_radius, food_threshold)
     if not nearest:
         return rng.choice(MOVES)
 
