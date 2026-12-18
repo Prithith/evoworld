@@ -62,3 +62,8 @@ stream separate from the organisms' stream. Minds: reactive (wander), memory
 learner (per-region value updated by learning_rate * (food eaten - value); head for
 the best region; explore with probability exploration_rate). Memory and learned
 values are not inherited. Costs: memory_cost per slot per tick, learning_cost per tick.
+## Learner v2 (mind = "learner2")
+Like the learner, but every region value starts at learning_optimism (1.0), regions the
+organism is not in drift toward learning_optimism at forget_rate (0.02) per tick, and
+ties between regions go to the nearest region, then to the seeded RNG. Defined and
+fixed in docs/preregistration_learner2.md before any v2 result was produced.

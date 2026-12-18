@@ -55,6 +55,12 @@ GOLDEN = [
         39,
         "9dc5efe8cb398c60b3674cf35bb0269a123f91804c8944e8c9c5028b8db187be",
     ),
+    (
+        {"seed": 4, "mind": "learner2", "change_interval": 100, **PATCHES},
+        600,
+        36,
+        "f7ad5ba7bac86625c10e5cb2af20dc9fc382c66c3dcdcdc019ff996a5fed20c2",
+    ),
 ]
 
 

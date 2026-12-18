@@ -253,3 +253,34 @@ def test_learner_heads_toward_the_best_region_when_nothing_is_visible():
     world.organisms = [org]
     world.step()
     assert (org.x, org.y) == (19, 0)
+
+
+def test_learner2_starts_optimistic_and_forgets_unvisited_regions():
+    world = make_world(
+        [organism(0, 2, 2, 10.0)],
+        mind="learner2",
+        grid_size=20,
+        vision_max=4,
+        learning_optimism=1.0,
+        forget_rate=0.5,
+    )
+    world.step()  # eats 5 in region 0, so region 0 moves toward 5
+    org = world.organisms[0]
+    assert org.values[0] == pytest.approx(1.0 + 0.2 * (5.0 - 1.0))
+    assert org.values[1] == pytest.approx(1.0)  # unvisited: still at optimism
+    org.values[1] = 0.0
+    world.step()
+    assert org.values[1] == pytest.approx(0.5)  # drifted halfway back to 1.0
+
+
+def test_learner2_breaks_ties_toward_the_nearest_region():
+    world = make_world(
+        [], mind="learner2", exploration_rate=0.0, grid_size=20, vision_max=4
+    )
+    empty_the_grid(world)
+    org = organism(0, 12, 2, 10.0, vision=1)  # inside region (2, 0), nothing visible
+    org.values = [1.0] * 16  # every region looks equally good
+    world.organisms = [org]
+    world.step()
+    # The nearest region centre is (12, 2) itself, so it stays put and wanders.
+    assert abs(org.x - 12) + abs(org.y - 2) <= 1

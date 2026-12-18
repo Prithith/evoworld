@@ -9,7 +9,7 @@ def _check_int(name: str, value: object, minimum: int | None = None) -> None:
         raise ValueError(f"{name} must be >= {minimum}, got {value}")
 
 
-MINDS = ("reactive", "memory", "learner")
+MINDS = ("reactive", "memory", "learner", "learner2")
 
 
 def _check_number(
@@ -48,8 +48,9 @@ class WorldConfig:
     patch_count: int = 0
     patch_size: int = 8
     change_interval: int = 0  # ticks between patch relocations; 0 = never move
-    # Minds: "reactive", "memory" (remembers food sites) or "learner" (learns
-    # where food is, by region, from reward).
+    # Minds: "reactive", "memory" (remembers food sites), "learner" (learns where
+    # food is, by region, from reward) or "learner2" (the same with optimistic
+    # starts, forgetting and nearest-first ties; see docs/preregistration_learner2.md).
     mind: str = "reactive"
     memory_capacity: int = 5
     memory_cost: float = 0.0  # energy per memory slot per tick
@@ -57,6 +58,8 @@ class WorldConfig:
     learning_rate: float = 0.2
     exploration_rate: float = 0.1
     region_size: int = 5
+    learning_optimism: float = 1.0  # learner2: starting value of every region
+    forget_rate: float = 0.02  # learner2: drift of unvisited regions to optimism
 
     def __post_init__(self) -> None:
         _check_int("seed", self.seed)
@@ -103,13 +106,15 @@ class WorldConfig:
         _check_number("learning_rate", self.learning_rate, 0, allow_equal=False)
         _check_number("exploration_rate", self.exploration_rate, 0, allow_equal=True)
         _check_int("region_size", self.region_size, minimum=1)
-        for name in ("learning_rate", "exploration_rate"):
+        _check_number("learning_optimism", self.learning_optimism, 0, allow_equal=True)
+        _check_number("forget_rate", self.forget_rate, 0, allow_equal=True)
+        for name in ("learning_rate", "exploration_rate", "forget_rate"):
             if getattr(self, name) > 1:
                 raise ValueError(f"{name} must be <= 1, got {getattr(self, name)}")
         # These sizes only matter when the feature that uses them is switched on.
         if self.patch_count > 0 and self.patch_size > self.grid_size:
             raise ValueError(f"patch_size must be <= grid_size, got {self.patch_size}")
-        if self.mind == "learner" and self.region_size > self.grid_size:
+        if self.mind in ("learner", "learner2") and self.region_size > self.grid_size:
             raise ValueError(
                 f"region_size must be <= grid_size, got {self.region_size}"
             )

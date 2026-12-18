@@ -6,12 +6,13 @@ same patch positions):
   reactive - wanders when it sees no food
   memory   - goes back to food sites it remembers (a few slots, FIFO)
   learner  - learns which region of the grid pays best, from reward
+  learner2 - the same, redesigned (docs/preregistration_learner2.md)
 Vision is fixed and does not evolve, so differences come from the mind.
 
 Metric: mean population over the last 1000 ticks, with extinct runs counted as
 zero. Population is what the food supply sustains, so it is the fitness proxy.
 
-Usage: python scripts/mind_experiment.py --part change|cost [--seeds 20]
+Usage: python scripts/mind_experiment.py --part change|cost|learning [--seeds 20]
 Output: outputs/mind_<part>/results.csv, manifest.json, summary.png
 """
 
@@ -28,9 +29,10 @@ ENV = {
     "vision_radius": 2,
     "mutation_rate": 0.0,
 }
-MINDS = ["reactive", "memory", "learner"]
+MINDS = ["reactive", "memory", "learner", "learner2"]
 INTERVALS = [0, 400, 200, 100]  # 0 = patches never move
 MEMORY_COSTS = [0.0, 0.005, 0.01, 0.02]  # energy per memory slot per tick (5 slots)
+LEARNING_COSTS = [0.0, 0.025, 0.05, 0.1]  # energy per tick for learner2
 TICKS = 3000
 MEASURE_FROM = 2000
 
@@ -63,6 +65,31 @@ def build_cost(seeds: int) -> Experiment:
             }
     return Experiment(
         "mind_cost", conditions, tuple(range(1, seeds + 1)), TICKS, MEASURE_FROM
+    )
+
+
+def build_learning_cost(seeds: int) -> Experiment:
+    interval = 100
+    conditions = {
+        f"reactive,every={interval}": {
+            **ENV,
+            "mind": "reactive",
+            "change_interval": interval,
+        }
+    }
+    for cost in LEARNING_COSTS:
+        conditions[f"learner2 cost={cost},every={interval}"] = {
+            **ENV,
+            "mind": "learner2",
+            "learning_cost": cost,
+            "change_interval": interval,
+        }
+    return Experiment(
+        "mind_learning_cost",
+        conditions,
+        tuple(range(1, seeds + 1)),
+        TICKS,
+        MEASURE_FROM,
     )
 
 
@@ -99,6 +126,28 @@ def plot(rows: list[Row], part: str, path: Path) -> None:
             ax.errorbar(labels, means, yerr=[lo, hi], marker="o", capsize=4, label=mind)
         ax.set_xlabel("how often the food patches jump (ticks)")
         ax.set_title("Population by mind and environment change rate")
+    elif part == "learning":
+        entries = [summary[f"learner2 cost={c},every=100"] for c in LEARNING_COSTS]
+        means = [float(e["mean"]) for e in entries]
+        lo = [m - float(e["ci_low"]) for m, e in zip(means, entries, strict=True)]
+        hi = [float(e["ci_high"]) - m for m, e in zip(means, entries, strict=True)]
+        line = ax.errorbar(
+            LEARNING_COSTS,
+            means,
+            yerr=[lo, hi],
+            marker="o",
+            capsize=4,
+            label="learner2, patches jump every 100",
+        )
+        ax.axhline(
+            float(summary["reactive,every=100"]["mean"]),
+            ls="--",
+            color=line[0].get_color(),
+            alpha=0.6,
+            label="reactive (no mind cost)",
+        )
+        ax.set_xlabel("learning cost per tick")
+        ax.set_title("Where learning stops paying: population vs learning cost")
     else:
         for interval in (0, 400):
             name = "static" if interval == 0 else f"every {interval}"
@@ -135,12 +184,17 @@ def plot(rows: list[Row], part: str, path: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--part", choices=["change", "cost"], required=True)
+    parser.add_argument("--part", choices=["change", "cost", "learning"], required=True)
     parser.add_argument("--seeds", type=int, default=20)
     parser.add_argument("--workers", type=int, default=os.cpu_count())
     args = parser.parse_args()
 
-    experiment = (build_change if args.part == "change" else build_cost)(args.seeds)
+    builders = {
+        "change": build_change,
+        "cost": build_cost,
+        "learning": build_learning_cost,
+    }
+    experiment = builders[args.part](args.seeds)
     out_dir = Path("outputs") / experiment.name
     rows = run_experiment(experiment, out_dir, workers=args.workers)
     print_table(rows, args.seeds)

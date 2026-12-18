@@ -4,6 +4,8 @@ reactive: with nothing in view, wander.
 memory:   with nothing in view, go to the nearest remembered food site.
 learner:  with nothing in view, go toward the region it has learned pays best
           (with some random exploration).
+learner2: the same, but regions start optimistic, old information is forgotten,
+          and ties go to the nearest region (docs/preregistration_learner2.md).
 
 What an organism remembers or learns lives only in its own lifetime: children
 start with an empty memory and zero learned values.
@@ -55,11 +57,33 @@ def region_center(region: int, cfg: WorldConfig) -> tuple[int, int]:
     )
 
 
+def initial_values(cfg: WorldConfig) -> list[float]:
+    start = cfg.learning_optimism if cfg.mind == "learner2" else 0.0
+    return [start] * region_count(cfg)
+
+
+def _best_region_nearest(org: Organism, cfg: WorldConfig, rng: random.Random) -> int:
+    """Highest-valued region; ties go to the nearest, then to the seeded RNG."""
+    size = cfg.grid_size
+    top = max(org.values)
+    tied = [r for r, v in enumerate(org.values) if v >= top - 1e-9]
+    if len(tied) == 1:
+        return tied[0]
+
+    def distance(region: int) -> int:
+        cx, cy = region_center(region, cfg)
+        return abs(wrapped_delta(org.x, cx, size)) + abs(wrapped_delta(org.y, cy, size))
+
+    nearest = min(distance(r) for r in tied)
+    closest = [r for r in tied if distance(r) == nearest]
+    return closest[0] if len(closest) == 1 else rng.choice(closest)
+
+
 def mind_cost(cfg: WorldConfig) -> float:
     """Energy per tick that the chosen kind of mind costs to run."""
     if cfg.mind == "memory":
         return cfg.memory_cost * cfg.memory_capacity
-    if cfg.mind == "learner":
+    if cfg.mind in ("learner", "learner2"):
         return cfg.learning_cost
     return 0.0
 
@@ -80,11 +104,16 @@ def choose_move_for(
             ),
         )
         return step_toward(size, org.x, org.y, tx, ty)
-    if cfg.mind == "learner":
+    if cfg.mind in ("learner", "learner2"):
+        if cfg.mind == "learner2" and not org.values:
+            org.values = initial_values(cfg)
         if rng.random() < cfg.exploration_rate:
             return rng.choice(MOVES)
         if org.values:
-            best = max(range(len(org.values)), key=org.values.__getitem__)
+            if cfg.mind == "learner2":
+                best = _best_region_nearest(org, cfg, rng)
+            else:
+                best = max(range(len(org.values)), key=org.values.__getitem__)
             if org.values[best] > 0:
                 cx, cy = region_center(best, cfg)
                 far = abs(wrapped_delta(org.x, cx, size)) + abs(
@@ -109,6 +138,15 @@ def learn_from_tick(org: Organism, eaten: float, cfg: WorldConfig) -> None:
             org.memory.remove(site)  # the site no longer pays
     elif cfg.mind == "learner":
         if not org.values:
-            org.values = [0.0] * region_count(cfg)
+            org.values = initial_values(cfg)
         region = region_of(org.x, org.y, cfg)
         org.values[region] += cfg.learning_rate * (eaten - org.values[region])
+    elif cfg.mind == "learner2":
+        if not org.values:
+            org.values = initial_values(cfg)
+        here = region_of(org.x, org.y, cfg)
+        for region, value in enumerate(org.values):
+            if region == here:
+                org.values[region] += cfg.learning_rate * (eaten - value)
+            else:
+                org.values[region] += cfg.forget_rate * (cfg.learning_optimism - value)
