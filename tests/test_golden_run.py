@@ -61,6 +61,31 @@ GOLDEN = [
         36,
         "f7ad5ba7bac86625c10e5cb2af20dc9fc382c66c3dcdcdc019ff996a5fed20c2",
     ),
+    (
+        {
+            "seed": 5,
+            "mind": "neural",
+            "hidden_neurons": 4,
+            "change_interval": 0,
+            "food_threshold": 0.3,
+            **PATCHES,
+        },
+        500,
+        37,
+        "087bb9e28dce0005f43546e48343df63538e48e82a5ca6707e0f2ef0ff3ca55e",
+    ),
+    (
+        {
+            "seed": 6,
+            "mind": "qlearner",
+            "change_interval": 100,
+            "food_threshold": 0.3,
+            **PATCHES,
+        },
+        500,
+        12,
+        "c67a18528e7603928c7969c03f2a044ac2720f401f557295b351571684805808",
+    ),
 ]
 
 

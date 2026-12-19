@@ -3,7 +3,13 @@ import math
 from evoworld.behavior import NEIGHBOURS
 from evoworld.config import WorldConfig
 from evoworld.food import FoodGrid
-from evoworld.minds import choose_move_for, learn_from_tick, mind_cost
+from evoworld.minds import (
+    choose_move_for,
+    learn_from_tick,
+    mind_cost,
+    mutate_genome,
+    random_genome,
+)
 from evoworld.organism import Organism
 from evoworld.rng import make_rng
 
@@ -36,6 +42,7 @@ class World:
                     y=self.rng.randrange(size),
                     energy=config.initial_energy,
                     vision=config.vision_radius,
+                    genome=self._founder_genome(),
                 )
                 for i in range(config.initial_organisms)
             ]
@@ -52,12 +59,13 @@ class World:
         newborns: list[Organism] = []
         for org in order:
             dx, dy = choose_move_for(org, self.grid, cfg, self.rng)
+            start = (org.x, org.y)
             if (dx, dy) != (0, 0):
                 org.x, org.y = self.grid.wrap(org.x + dx, org.y + dy)
                 org.energy -= cfg.move_cost
             eaten = self.grid.take(org.x, org.y)
             org.energy += eaten
-            learn_from_tick(org, eaten, cfg)
+            learn_from_tick(org, eaten, cfg, (dx, dy), start)
             org.energy -= (
                 cfg.metabolism_cost + cfg.vision_cost * org.vision + self._mind_cost
             )
@@ -66,8 +74,20 @@ class World:
                 dx, dy = self.rng.choice(NEIGHBOURS)
                 cx, cy = self.grid.wrap(org.x + dx, org.y + dy)
                 child_vision = self._mutate_vision(org.vision)
+                child_genome = (
+                    mutate_genome(org.genome, cfg, self.rng)
+                    if cfg.mind == "neural"
+                    else []
+                )
                 newborns.append(
-                    Organism(self._next_id, cx, cy, cfg.offspring_energy, child_vision)
+                    Organism(
+                        self._next_id,
+                        cx,
+                        cy,
+                        cfg.offspring_energy,
+                        child_vision,
+                        genome=child_genome,
+                    )
                 )
                 self._next_id += 1
         survivors = [o for o in self.organisms if o.energy > 0]
@@ -79,9 +99,15 @@ class World:
         if (
             cfg.patch_count > 0
             and cfg.change_interval > 0
+            and self.tick > cfg.change_start
             and self.tick % cfg.change_interval == 0
         ):
             self._place_patches()
+
+    def _founder_genome(self) -> list[float]:
+        if self.config.mind != "neural":
+            return []
+        return random_genome(self.config, self.rng)
 
     def _place_patches(self) -> None:
         """Choose new fertile patches (squares that wrap around the edges)."""

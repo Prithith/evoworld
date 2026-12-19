@@ -180,3 +180,19 @@ def summarize(
             entry.update(mean=math.nan, ci_low=math.nan, ci_high=math.nan)
         summary.append(entry)
     return summary
+
+
+def paired_difference(
+    rows: list[Row], a: str, b: str, metric: str
+) -> tuple[float, float, float]:
+    """Mean of (a - b) over seeds, with a 95% bootstrap CI.
+
+    Conditions run on the same seeds face the same world (same patch positions),
+    so pairing by seed removes the world-to-world variation.
+    """
+    value = {(str(r["condition"]), int(r["seed"])): float(r[metric]) for r in rows}
+    seeds_a = {seed for (cond, seed) in value if cond == a}
+    seeds_b = {seed for (cond, seed) in value if cond == b}
+    diffs = [value[(a, s)] - value[(b, s)] for s in sorted(seeds_a & seeds_b)]
+    low, high = bootstrap_ci(diffs)
+    return mean(diffs), low, high

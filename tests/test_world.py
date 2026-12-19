@@ -284,3 +284,65 @@ def test_learner2_breaks_ties_toward_the_nearest_region():
     world.step()
     # The nearest region centre is (12, 2) itself, so it stays put and wanders.
     assert abs(org.x - 12) + abs(org.y - 2) <= 1
+
+
+def test_neural_genome_size_matches_the_network_and_children_inherit_with_mutation():
+    from evoworld.minds import genome_length
+
+    assert genome_length(WorldConfig(seed=1, hidden_neurons=0)) == 40
+    assert genome_length(WorldConfig(seed=1, hidden_neurons=4)) == 4 * 8 + 5 * 5
+
+    for rate, same in ((0.0, True), (1.0, False)):
+        world = make_world(
+            [], mind="neural", weight_mutation_rate=rate, weight_mutation_sigma=0.5
+        )
+        parent = organism(0, 5, 5, 40.0)
+        parent.genome = [0.1] * 57
+        world.organisms = [parent]
+        world.step()
+        child = world.organisms[1]
+        assert len(child.genome) == 57
+        assert (child.genome == parent.genome) is same
+
+
+def test_neural_organism_follows_the_food_and_pays_per_neuron():
+    world = make_world([], mind="neural", hidden_neurons=0, neuron_cost=0.5)
+    org = organism(0, 2, 2, 10.0)
+    org.genome = [0.0] * 40
+    org.genome[0 * 8 + 0] = 5.0  # stay <- food here
+    org.genome[1 * 8 + 5] = 5.0  # move right <- food direction x
+    world.organisms = [org]
+    world.step()  # food underfoot: stays, eats 5, pays metabolism and 0 neurons
+    assert (org.x, org.y) == (2, 2)
+    assert org.energy == pytest.approx(10.0 + 5.0 - 0.2)
+
+    world = make_world([], mind="neural", hidden_neurons=2, neuron_cost=0.5)
+    org = organism(0, 2, 2, 10.0)
+    org.genome = [0.0] * (2 * 8 + 5 * 3)
+    world.organisms = [org]
+    world.step()  # all-zero network: stays, eats, pays 2 neurons * 0.5
+    assert org.energy == pytest.approx(10.0 + 5.0 - 0.2 - 1.0)
+
+
+def test_q_learning_update_moves_the_table_toward_reward_plus_discounted_value():
+    from evoworld.minds import initial_q, learn_from_tick, region_of
+
+    cfg = WorldConfig(
+        seed=1, mind="qlearner", grid_size=20, vision_max=4, learning_rate=0.5
+    )
+    org = organism(0, 2, 2, 10.0)
+    org.q = initial_q(cfg)
+    start_value = org.q[0][0]
+    assert start_value == pytest.approx(1.0 / (1.0 - 0.9))  # optimistic start
+    learn_from_tick(org, 5.0, cfg, move=(0, 0), start=(2, 2))
+    expected = start_value + 0.5 * (5.0 + 0.9 * start_value - start_value)
+    assert org.q[region_of(2, 2, cfg)][0] == pytest.approx(expected)
+
+
+def test_patches_wait_for_the_warm_up_before_jumping():
+    world = patch_world(change_interval=5, change_start=12)
+    before = world.snapshot()["fertile"]
+    world.run(12)  # ticks 5 and 10 are inside the warm-up
+    assert world.snapshot()["fertile"] == before
+    world.run(3)  # tick 15 is the first jump
+    assert world.snapshot()["fertile"] != before

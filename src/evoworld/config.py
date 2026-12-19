@@ -9,7 +9,8 @@ def _check_int(name: str, value: object, minimum: int | None = None) -> None:
         raise ValueError(f"{name} must be >= {minimum}, got {value}")
 
 
-MINDS = ("reactive", "memory", "learner", "learner2")
+REGION_MINDS = ("learner", "learner2", "qlearner")
+MINDS = ("reactive", "memory", "learner", "learner2", "neural", "qlearner")
 
 
 def _check_number(
@@ -48,6 +49,7 @@ class WorldConfig:
     patch_count: int = 0
     patch_size: int = 8
     change_interval: int = 0  # ticks between patch relocations; 0 = never move
+    change_start: int = 0  # patches stay put until this tick (a stable warm-up)
     # Minds: "reactive", "memory" (remembers food sites), "learner" (learns where
     # food is, by region, from reward) or "learner2" (the same with optimistic
     # starts, forgetting and nearest-first ties; see docs/preregistration_learner2.md).
@@ -60,6 +62,13 @@ class WorldConfig:
     region_size: int = 5
     learning_optimism: float = 1.0  # learner2: starting value of every region
     forget_rate: float = 0.02  # learner2: drift of unvisited regions to optimism
+    # Neuroevolution ("neural" mind): a small feedforward network, weights evolve.
+    hidden_neurons: int = 4
+    neuron_cost: float = 0.0  # energy per hidden neuron per tick
+    weight_mutation_rate: float = 0.1  # chance each weight mutates at birth
+    weight_mutation_sigma: float = 0.2  # size (std dev) of a weight mutation
+    # Q-learning ("qlearner" mind), tabular, state = region.
+    discount: float = 0.9
 
     def __post_init__(self) -> None:
         _check_int("seed", self.seed)
@@ -96,6 +105,7 @@ class WorldConfig:
         _check_int("patch_count", self.patch_count, minimum=0)
         _check_int("patch_size", self.patch_size, minimum=1)
         _check_int("change_interval", self.change_interval, minimum=0)
+        _check_int("change_start", self.change_start, minimum=0)
         if not isinstance(self.mind, str):
             raise TypeError(f"mind must be a str, got {type(self.mind).__name__}")
         if self.mind not in MINDS:
@@ -108,16 +118,32 @@ class WorldConfig:
         _check_int("region_size", self.region_size, minimum=1)
         _check_number("learning_optimism", self.learning_optimism, 0, allow_equal=True)
         _check_number("forget_rate", self.forget_rate, 0, allow_equal=True)
-        for name in ("learning_rate", "exploration_rate", "forget_rate"):
+        _check_int("hidden_neurons", self.hidden_neurons, minimum=0)
+        _check_number("neuron_cost", self.neuron_cost, 0, allow_equal=True)
+        _check_number(
+            "weight_mutation_rate", self.weight_mutation_rate, 0, allow_equal=True
+        )
+        _check_number(
+            "weight_mutation_sigma", self.weight_mutation_sigma, 0, allow_equal=True
+        )
+        _check_number("discount", self.discount, 0, allow_equal=True)
+        for name in (
+            "learning_rate",
+            "exploration_rate",
+            "forget_rate",
+            "weight_mutation_rate",
+        ):
             if getattr(self, name) > 1:
                 raise ValueError(f"{name} must be <= 1, got {getattr(self, name)}")
         # These sizes only matter when the feature that uses them is switched on.
         if self.patch_count > 0 and self.patch_size > self.grid_size:
             raise ValueError(f"patch_size must be <= grid_size, got {self.patch_size}")
-        if self.mind in ("learner", "learner2") and self.region_size > self.grid_size:
+        if self.mind in REGION_MINDS and self.region_size > self.grid_size:
             raise ValueError(
                 f"region_size must be <= grid_size, got {self.region_size}"
             )
+        if self.discount >= 1:
+            raise ValueError(f"discount must be < 1, got {self.discount}")
         if self.reproduction_cost < self.offspring_energy:
             raise ValueError(
                 "reproduction_cost must be >= offspring_energy: reproduction "

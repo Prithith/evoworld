@@ -3,7 +3,13 @@ import json
 
 import pytest
 
-from evoworld.experiment import Experiment, bootstrap_ci, run_experiment, summarize
+from evoworld.experiment import (
+    Experiment,
+    bootstrap_ci,
+    paired_difference,
+    run_experiment,
+    summarize,
+)
 
 SMALL = {
     "grid_size": 12,
@@ -65,3 +71,11 @@ def test_summary_can_count_extinct_runs_as_zero_population():
     ]
     (entry,) = summarize(rows, "mean_population", include_extinct=True)
     assert entry["mean"] == 20.0
+
+
+def test_paired_difference_removes_world_to_world_variation():
+    rows = []
+    for seed, base in enumerate([10.0, 50.0, 90.0], start=1):  # very different worlds
+        rows.append({"condition": "a", "seed": seed, "mean_population": base + 2.0})
+        rows.append({"condition": "b", "seed": seed, "mean_population": base})
+    assert paired_difference(rows, "a", "b", "mean_population") == (2.0, 2.0, 2.0)

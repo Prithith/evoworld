@@ -1,4 +1,4 @@
-"""The three kinds of mind. All of them first go for food they can see.
+"""The kinds of mind. All except `neural` first go for food they can see.
 
 reactive: with nothing in view, wander.
 memory:   with nothing in view, go to the nearest remembered food site.
@@ -7,13 +7,20 @@ learner:  with nothing in view, go toward the region it has learned pays best
 learner2: the same, but regions start optimistic, old information is forgotten,
           and ties go to the nearest region (docs/preregistration_learner2.md).
 
+neural:   a small feedforward network maps what the organism senses to a move. Its
+          weights are the genome: inherited with mutation, never learned.
+qlearner: tabular Q-learning (state = region, action = one of 5 moves), the textbook
+          reinforcement-learning baseline. Learned in its own life, not inherited.
+
 What an organism remembers or learns lives only in its own lifetime: children
-start with an empty memory and zero learned values.
+start with an empty memory, zero learned values and an empty Q-table. Only the
+neural genome (and vision) is inherited.
 """
 
+import math
 import random
 
-from evoworld.behavior import MOVES, seek_food
+from evoworld.behavior import MOVES, NEIGHBOURS, seek_food
 from evoworld.config import WorldConfig
 from evoworld.food import FoodGrid
 from evoworld.organism import Organism
@@ -79,21 +86,108 @@ def _best_region_nearest(org: Organism, cfg: WorldConfig, rng: random.Random) ->
     return closest[0] if len(closest) == 1 else rng.choice(closest)
 
 
+N_INPUTS = 8  # food here, 4 neighbours, direction to nearest food (x, y), bias
+N_ACTIONS = len(MOVES)
+
+
+def genome_length(cfg: WorldConfig) -> int:
+    h = cfg.hidden_neurons
+    if h == 0:
+        return N_ACTIONS * N_INPUTS
+    return h * N_INPUTS + N_ACTIONS * (h + 1)
+
+
+def random_genome(cfg: WorldConfig, rng: random.Random) -> list[float]:
+    return [rng.gauss(0.0, 0.5) for _ in range(genome_length(cfg))]
+
+
+def mutate_genome(
+    genome: list[float], cfg: WorldConfig, rng: random.Random
+) -> list[float]:
+    """Each weight mutates independently with weight_mutation_rate at birth."""
+    child = []
+    for weight in genome:
+        if rng.random() < cfg.weight_mutation_rate:
+            weight += rng.gauss(0.0, cfg.weight_mutation_sigma)
+        child.append(weight)
+    return child
+
+
+def _senses(org: Organism, grid: FoodGrid, cfg: WorldConfig) -> list[float]:
+    cap = cfg.food_cap
+    here = grid.food_at(org.x, org.y) / cap
+    around = [grid.food_at(org.x + dx, org.y + dy) / cap for dx, dy in NEIGHBOURS]
+    nearest = grid.nearest_food(org.x, org.y, org.vision, cfg.food_threshold)
+    fx = fy = 0.0
+    if nearest and org.vision > 0:
+        fx, fy = nearest[0][0] / org.vision, nearest[0][1] / org.vision
+    return [here, *around, fx, fy, 1.0]
+
+
+def neural_move(org: Organism, grid: FoodGrid, cfg: WorldConfig) -> tuple[int, int]:
+    """Run the network on the organism's senses and take the strongest output."""
+    inputs = _senses(org, grid, cfg)
+    w = org.genome
+    h = cfg.hidden_neurons
+    if h == 0:
+        outputs = [
+            sum(w[o * N_INPUTS + k] * inputs[k] for k in range(N_INPUTS))
+            for o in range(N_ACTIONS)
+        ]
+    else:
+        hidden = [
+            math.tanh(sum(w[j * N_INPUTS + k] * inputs[k] for k in range(N_INPUTS)))
+            for j in range(h)
+        ]
+        base = h * N_INPUTS
+        outputs = [
+            sum(w[base + o * (h + 1) + j] * hidden[j] for j in range(h))
+            + w[base + o * (h + 1) + h]
+            for o in range(N_ACTIONS)
+        ]
+    best = max(range(N_ACTIONS), key=outputs.__getitem__)  # ties go to "stay"
+    return MOVES[best]
+
+
+def initial_q(cfg: WorldConfig) -> list[list[float]]:
+    """Optimistic start: as if every tick paid `learning_optimism` forever."""
+    start = cfg.learning_optimism / (1.0 - cfg.discount)
+    return [[start] * N_ACTIONS for _ in range(region_count(cfg))]
+
+
+def _epsilon_greedy(
+    q_row: list[float], cfg: WorldConfig, rng: random.Random
+) -> tuple[int, int]:
+    if rng.random() < cfg.exploration_rate:
+        return rng.choice(MOVES)
+    top = max(q_row)
+    best = [a for a, v in enumerate(q_row) if v >= top - 1e-9]
+    return MOVES[best[0] if len(best) == 1 else rng.choice(best)]
+
+
 def mind_cost(cfg: WorldConfig) -> float:
     """Energy per tick that the chosen kind of mind costs to run."""
     if cfg.mind == "memory":
         return cfg.memory_cost * cfg.memory_capacity
-    if cfg.mind in ("learner", "learner2"):
+    if cfg.mind in ("learner", "learner2", "qlearner"):
         return cfg.learning_cost
+    if cfg.mind == "neural":
+        return cfg.neuron_cost * cfg.hidden_neurons
     return 0.0
 
 
 def choose_move_for(
     org: Organism, grid: FoodGrid, cfg: WorldConfig, rng: random.Random
 ) -> tuple[int, int]:
+    if cfg.mind == "neural":
+        return neural_move(org, grid, cfg)
     step = seek_food(grid, org.x, org.y, org.vision, cfg.food_threshold, rng)
     if step is not None:
         return step
+    if cfg.mind == "qlearner":
+        if not org.q:
+            org.q = initial_q(cfg)
+        return _epsilon_greedy(org.q[region_of(org.x, org.y, cfg)], cfg, rng)
     size = cfg.grid_size
     if cfg.mind == "memory" and org.memory:
         tx, ty = min(
@@ -124,9 +218,28 @@ def choose_move_for(
     return rng.choice(MOVES)
 
 
-def learn_from_tick(org: Organism, eaten: float, cfg: WorldConfig) -> None:
-    """Update what the organism remembers or has learned after this tick's meal."""
-    if cfg.mind == "memory":
+def learn_from_tick(
+    org: Organism,
+    eaten: float,
+    cfg: WorldConfig,
+    move: tuple[int, int] = (0, 0),
+    start: tuple[int, int] = (0, 0),
+) -> None:
+    """Update what the organism remembers or has learned after this tick's meal.
+
+    `move` is the step it took and `start` the cell it started the tick on (only
+    the Q-learner needs them).
+    """
+    if cfg.mind == "qlearner":
+        if not org.q:
+            org.q = initial_q(cfg)
+        state = region_of(start[0], start[1], cfg)
+        nxt = region_of(org.x, org.y, cfg)
+        action = MOVES.index(move)
+        reward = eaten - (cfg.move_cost if move != (0, 0) else 0.0)
+        target = reward + cfg.discount * max(org.q[nxt])
+        org.q[state][action] += cfg.learning_rate * (target - org.q[state][action])
+    elif cfg.mind == "memory":
         site = (org.x, org.y)
         if eaten > 0 and eaten >= cfg.food_threshold:
             if site in org.memory:

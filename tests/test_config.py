@@ -40,6 +40,7 @@ def test_config_is_immutable():
         ("patch_count", -1),
         ("patch_size", 0),
         ("change_interval", -5),
+        ("change_start", -1),
         ("mind", "telepathy"),
         ("memory_capacity", 0),
         ("memory_cost", -0.1),
@@ -48,6 +49,11 @@ def test_config_is_immutable():
         ("learning_rate", 1.5),
         ("exploration_rate", 2),
         ("region_size", 0),
+        ("hidden_neurons", -1),
+        ("neuron_cost", -0.1),
+        ("weight_mutation_rate", 2),
+        ("weight_mutation_sigma", -0.1),
+        ("discount", 1),
     ],
 )
 def test_invalid_values_raise_value_error(field, value):
