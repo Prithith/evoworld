@@ -67,3 +67,11 @@ Like the learner, but every region value starts at learning_optimism (1.0), regi
 organism is not in drift toward learning_optimism at forget_rate (0.02) per tick, and
 ties between regions go to the nearest region, then to the seeded RNG. Defined and
 fixed in docs/preregistration_learner2.md before any v2 result was produced.
+## Neural and Q-learner minds (Stage 5b)
+neural: feedforward net (8 inputs: food here, 4 neighbours, direction to nearest food,
+bias; hidden_neurons tanh units; 5 outputs, strongest wins). Weights are the genome:
+random N(0, 0.5) at the start, each weight mutates with weight_mutation_rate by
+N(0, weight_mutation_sigma) at birth. Cost: neuron_cost per hidden neuron per tick.
+qlearner: tabular Q-learning, state = region, 5 moves, optimistic start
+learning_optimism / (1 - discount); not inherited. change_start delays the first
+patch jump (a stable warm-up).
