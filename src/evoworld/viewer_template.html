@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EvoWorld MindSpace</title>
+<style>
+  :root {
+    --bg: #0e1319; --panel: #161d26; --line: #26303c; --text: #dbe4ee;
+    --muted: #8a99ab; --accent: #4fd1c5; --warn: #f6ad55; --bad: #fc8181;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center;
+           padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  h1 { margin: 0; font-size: 18px; letter-spacing: .3px; }
+  h1 span { color: var(--accent); }
+  h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase;
+       letter-spacing: .8px; color: var(--muted); font-weight: 600; }
+  #runinfo { color: var(--muted); flex: 1 1 260px; }
+  select, button { background: var(--panel); color: var(--text); border: 1px solid var(--line);
+                   border-radius: 6px; padding: 6px 10px; font: inherit; cursor: pointer; }
+  button:hover, select:hover { border-color: var(--accent); }
+  button:focus-visible, select:focus-visible, input:focus-visible, canvas:focus-visible
+    { outline: 2px solid var(--accent); outline-offset: 2px; }
+  main { display: grid; grid-template-columns: minmax(300px, 660px) minmax(300px, 1fr);
+         gap: 18px; padding: 18px 20px; align-items: start; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+          padding: 12px 14px; margin-bottom: 14px; }
+  #world { display: block; border-radius: 6px; cursor: pointer; width: 100%; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin-top: 10px; }
+  .controls input[type=range] { accent-color: var(--accent); }
+  #scrub { flex: 1 1 200px; }
+  #tickLabel { min-width: 8.5em; text-align: right; font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; color: var(--muted); font-size: 12px; }
+  .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  canvas.chart { width: 100%; height: 110px; display: block; }
+  .keys { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; margin-top: 4px; color: var(--muted); }
+  .kv { display: grid; grid-template-columns: 8.5em 1fr; gap: 2px 8px; margin-bottom: 8px; }
+  .kv div:nth-child(odd) { color: var(--muted); }
+  .bar { height: 7px; background: #0b1016; border-radius: 4px; overflow: hidden; min-width: 60px; }
+  .bar > i { display: block; height: 100%; background: var(--accent); }
+  .bar.neg > i { background: var(--warn); }
+  .hint { color: var(--muted); }
+  .heat { display: inline-grid; gap: 2px; margin: 4px 0 8px; }
+  .heat div { width: 24px; height: 24px; border-radius: 3px; display: flex; align-items: center;
+              justify-content: center; font-size: 12px; color: #fff; }
+  .heat.small div { width: 16px; height: 16px; border-radius: 2px; }
+  .sub { color: var(--muted); font-size: 12px; margin: 6px 0 2px; }
+  .row { display: grid; grid-template-columns: 7em 1fr 3.2em; gap: 8px; align-items: center; font-size: 12px; }
+  .row b { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .chosen { color: var(--accent); font-weight: 600; }
+  .note { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>EvoWorld <span>MindSpace</span></h1>
+  <div id="runinfo"></div>
+  <label>Run <select id="runSel" aria-label="Choose a recorded run"></select></label>
+</header>
+<main>
+  <section>
+    <canvas id="world" tabindex="0" aria-label="World grid. Click an organism to inspect it."></canvas>
+    <div class="controls">
+      <button id="prev" aria-label="Previous frame" title="Previous frame (left arrow)">&#9664;&#9664;</button>
+      <button id="play" aria-label="Play or pause" title="Play / pause (space)">&#9654; Play</button>
+      <button id="next" aria-label="Next frame" title="Next frame (right arrow)">&#9654;&#9654;</button>
+      <input id="scrub" type="range" min="0" max="0" value="0" aria-label="Timeline">
+      <span id="tickLabel"></span>
+      <label>Speed <input id="speed" type="range" min="1" max="60" value="12" aria-label="Playback speed"></label>
+    </div>
+    <div class="legend">
+      <span><i class="sw" style="background:#48bb78"></i>food</span>
+      <span><i class="sw" style="background:rgba(66,153,225,.35)"></i>fertile patch</span>
+      <span><i class="sw" style="background:#ff6b6b"></i>low energy</span>
+      <span><i class="sw" style="background:#7df9ff"></i>high energy</span>
+      <span>click an organism &middot; space = play/pause &middot; &larr; &rarr; = step</span>
+    </div>
+  </section>
+  <section>
+    <div class="card"><h2>Population (all runs, same seed and world)</h2>
+      <canvas id="chart1" class="chart" aria-label="Population over time"></canvas>
+      <div class="keys" id="keys1"></div></div>
+    <div class="card"><h2>Mean energy</h2>
+      <canvas id="chart2" class="chart" aria-label="Mean energy over time"></canvas></div>
+    <div class="card"><h2>MindSpace inspector</h2><div id="insp"></div></div>
+  </section>
+</main>
+<script id="data" type="application/json">__EVOWORLD_DATA__</script>
+<script>
+"use strict";
+const DATA = JSON.parse(document.getElementById("data").textContent);
+const RUNS = DATA.runs;
+document.title = DATA.title || "EvoWorld MindSpace";
+const COLORS = ["#4fd1c5", "#f6ad55", "#b794f4", "#fc8181", "#68d391", "#63b3ed"];
+const MOVES = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
+const ARROWS = ["•", "→", "←", "↓", "↑"];
+const ACTION_NAMES = ["stay", "right", "left", "down", "up"];
+
+let ri = 0, fi = 0, playing = false, fps = 12, selId = null, lastAdvance = 0;
+const cache = new Map();   // "run:frame" -> organism objects
+
+const $ = (id) => document.getElementById(id);
+const run = () => RUNS[ri];
+const frame = () => run().frames[fi];
+const fmt = (v, d = 1) => (v === null || v === undefined || Number.isNaN(v)) ? "–" : Number(v).toFixed(d);
+
+function orgsOf(r, f) {
+  const key = r + ":" + f;
+  if (!cache.has(key)) {
+    cache.set(key, RUNS[r].frames[f].orgs.map((a) => ({
+      id: a[0], x: a[1], y: a[2], energy: a[3], vision: a[4],
+      memory: a[5], values: a[6], qmax: a[7], qact: a[8],
+    })));
+  }
+  return cache.get(key);
+}
+
+// ---------- geometry shared with the simulation ----------
+const offsetCache = new Map();
+function windowOffsets(radius) {            // nearest first, row-major within a distance
+  if (!offsetCache.has(radius)) {
+    const cells = [];
+    for (let dy = -radius; dy <= radius; dy++)
+      for (let dx = -radius; dx <= radius; dx++) {
+        const d = Math.abs(dx) + Math.abs(dy);
+        if (d <= radius) cells.push([dx, dy, d]);
+      }
+    cells.sort((a, b) => a[2] - b[2]);       // stable in modern engines
+    offsetCache.set(radius, cells);
+  }
+  return offsetCache.get(radius);
+}
+const wrap = (v, n) => ((v % n) + n) % n;
+function foodAt(f, cfg, x, y) {
+  const n = cfg.grid_size;
+  return f.food[wrap(y, n) * n + wrap(x, n)];
+}
+function regionsPerSide(cfg) { return Math.ceil(cfg.grid_size / cfg.region_size); }
+function regionOf(x, y, cfg) {
+  return Math.floor(y / cfg.region_size) * regionsPerSide(cfg) + Math.floor(x / cfg.region_size);
+}
+
+// ---------- the neural mind, re-run in the browser ----------
+function neuralSenses(o, f, cfg) {
+  const cap = cfg.food_cap;
+  const here = foodAt(f, cfg, o.x, o.y) / cap;
+  const around = MOVES.slice(1).map(([dx, dy]) => foodAt(f, cfg, o.x + dx, o.y + dy) / cap);
+  let fx = 0, fy = 0;
+  if (o.vision > 0) {
+    for (const [dx, dy] of windowOffsets(o.vision)) {
+      const a = foodAt(f, cfg, o.x + dx, o.y + dy);
+      if (a > 0 && a >= cfg.food_threshold) { fx = dx / o.vision; fy = dy / o.vision; break; }
+    }
+  }
+  return [here, ...around, fx, fy, 1.0];
+}
+function neuralForward(o, f, cfg, genome) {
+  const inputs = neuralSenses(o, f, cfg);
+  const h = cfg.hidden_neurons, NI = 8, NA = 5;
+  let hidden = [], outputs = [];
+  if (h === 0) {
+    for (let a = 0; a < NA; a++) {
+      let s = 0; for (let k = 0; k < NI; k++) s += genome[a * NI + k] * inputs[k];
+      outputs.push(s);
+    }
+  } else {
+    for (let j = 0; j < h; j++) {
+      let s = 0; for (let k = 0; k < NI; k++) s += genome[j * NI + k] * inputs[k];
+      hidden.push(Math.tanh(s));
+    }
+    const base = h * NI;
+    for (let a = 0; a < NA; a++) {
+      let s = genome[base + a * (h + 1) + h];
+      for (let j = 0; j < h; j++) s += genome[base + a * (h + 1) + j] * hidden[j];
+      outputs.push(s);
+    }
+  }
+  let best = 0;
+  for (let a = 1; a < NA; a++) if (outputs[a] > outputs[best]) best = a;  // ties go to "stay"
+  return { inputs, hidden, outputs, best };
+}
+function predictNeuralMove(o, f, cfg, genome) { return MOVES[neuralForward(o, f, cfg, genome).best]; }
+
+// ---------- drawing ----------
+function fitCanvas(c, w, h) {
+  const dpr = window.devicePixelRatio || 1;
+  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  c.style.width = w + "px"; c.style.height = h + "px";
+  const g = c.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return g;
+}
+function lerp(a, b, t) { return Math.round(a + (b - a) * t); }
+function energyColor(e) {
+  const t = Math.max(0, Math.min(1, e / 25));
+  return "rgb(" + lerp(255, 125, t) + "," + lerp(107, 249, t) + "," + lerp(107, 255, t) + ")";
+}
+let cellPx = 20;
+
+function drawWorld() {
+  const r = run(), cfg = r.cfg, f = frame(), n = cfg.grid_size;
+  const canvas = $("world");
+  const size = Math.max(240, Math.min(canvas.parentElement.clientWidth || 600, 660));
+  cellPx = Math.floor(size / n);
+  const px = cellPx * n;
+  const g = fitCanvas(canvas, px, px);
+  g.fillStyle = "#0b1016"; g.fillRect(0, 0, px, px);
+  const mask = f.mask >= 0 ? r.masks[f.mask] : null;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const i = y * n + x;
+    if (mask && mask[i]) { g.fillStyle = "rgba(66,153,225,0.16)"; g.fillRect(x * cellPx, y * cellPx, cellPx, cellPx); }
+    const v = f.food[i];
+    if (v > 0) {
+      const a = Math.min(1, v / cfg.food_cap);
+      g.fillStyle = "rgba(72,187,120," + (0.12 + 0.8 * a).toFixed(3) + ")";
+      g.fillRect(x * cellPx + 1, y * cellPx + 1, cellPx - 2, cellPx - 2);
+    }
+  }
+  const orgs = orgsOf(ri, fi);
+  const sel = orgs.find((o) => o.id === selId);
+  if (sel) drawSelectionUnder(g, sel, cfg);
+  for (const o of orgs) {
+    g.beginPath();
+    g.arc((o.x + 0.5) * cellPx, (o.y + 0.5) * cellPx, cellPx * 0.34, 0, Math.PI * 2);
+    g.fillStyle = energyColor(o.energy); g.fill();
+    g.lineWidth = 1; g.strokeStyle = "#0b1016"; g.stroke();
+  }
+  if (sel) {
+    g.beginPath(); g.arc((sel.x + 0.5) * cellPx, (sel.y + 0.5) * cellPx, cellPx * 0.52, 0, Math.PI * 2);
+    g.lineWidth = 2; g.strokeStyle = "#ffffff"; g.stroke();
+  }
+}
+function drawSelectionUnder(g, o, cfg) {
+  const n = cfg.grid_size;
+  g.fillStyle = "rgba(255,255,255,0.08)";
+  for (const [dx, dy] of windowOffsets(o.vision))
+    g.fillRect(wrap(o.x + dx, n) * cellPx, wrap(o.y + dy, n) * cellPx, cellPx, cellPx);
+  if (cfg.mind === "memory") {
+    g.fillStyle = "#f6ad55";
+    for (const [sx, sy] of o.memory) {
+      const cx = (sx + 0.5) * cellPx, cy = (sy + 0.5) * cellPx, s = cellPx * 0.3;
+      g.beginPath(); g.moveTo(cx, cy - s); g.lineTo(cx + s, cy); g.lineTo(cx, cy + s); g.lineTo(cx - s, cy); g.closePath(); g.fill();
+    }
+  }
+  let best = -1;
+  if ((cfg.mind === "learner" || cfg.mind === "learner2") && o.values.length) best = argmax(o.values);
+  if (cfg.mind === "qlearner" && o.qmax.length) best = argmax(o.qmax);
+  if (best >= 0) {
+    const s = regionsPerSide(cfg), rs = cfg.region_size;
+    const rx = (best % s) * rs, ry = Math.floor(best / s) * rs;
+    g.setLineDash([5, 4]); g.lineWidth = 2; g.strokeStyle = "#f6ad55";
+    g.strokeRect(rx * cellPx + 1, ry * cellPx + 1, Math.min(rs, n - rx) * cellPx - 2, Math.min(rs, n - ry) * cellPx - 2);
+    g.setLineDash([]);
+  }
+}
+function argmax(a) { let b = 0; for (let i = 1; i < a.length; i++) if (a[i] > a[b]) b = i; return b; }
+
+function drawChart(canvasId, key, current) {
+  const c = $(canvasId);
+  const w = Math.max(200, c.parentElement.clientWidth - 28), h = 110;
+  const g = fitCanvas(c, w, h);
+  g.clearRect(0, 0, w, h);
+  let maxT = 1, maxV = 1;
+  for (const r of RUNS) {
+    const t = r.series.tick;
+    maxT = Math.max(maxT, t[t.length - 1]);
+    for (const v of r.series[key]) if (v !== null) maxV = Math.max(maxV, v);
+  }
+  const minT = Math.min(...RUNS.map((r) => r.series.tick[0]));
+  const X = (t) => 28 + (w - 34) * (t - minT) / Math.max(1, maxT - minT);
+  const Y = (v) => h - 14 - (h - 24) * v / maxV;
+  g.strokeStyle = "#26303c"; g.lineWidth = 1; g.fillStyle = "#8a99ab"; g.font = "10px system-ui";
+  for (let k = 0; k <= 2; k++) {
+    const v = maxV * k / 2, y = Y(v);
+    g.beginPath(); g.moveTo(28, y); g.lineTo(w - 6, y); g.stroke();
+    g.fillText(Math.round(v), 2, y + 3);
+  }
+  RUNS.forEach((r, i) => {
+    g.beginPath(); let started = false;
+    r.series.tick.forEach((t, j) => {
+      const v = r.series[key][j];
+      if (v === null) { started = false; return; }
+      if (!started) { g.moveTo(X(t), Y(v)); started = true; } else g.lineTo(X(t), Y(v));
+    });
+    g.strokeStyle = COLORS[i % COLORS.length]; g.lineWidth = i === ri ? 2.4 : 1.2;
+    g.globalAlpha = i === ri ? 1 : 0.55; g.stroke(); g.globalAlpha = 1;
+  });
+  const x = X(current);
+  g.strokeStyle = "#ffffff"; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 4); g.lineTo(x, h - 12); g.stroke(); g.setLineDash([]);
+}
+
+// ---------- inspector ----------
+function bar(value, max, neg) {
+  const pct = Math.max(0, Math.min(100, 100 * Math.abs(value) / (max || 1)));
+  return '<div class="bar' + (neg ? " neg" : "") + '"><i style="width:' + pct.toFixed(0) + '%"></i></div>';
+}
+function heat(cells, side, mark, small) {
+  // cells: [{color, text, title}] row-major
+  let html = '<div class="heat' + (small ? " small" : "") + '" style="grid-template-columns:repeat(' + side + ',auto)">';
+  cells.forEach((c, i) => {
+    html += '<div title="' + (c.title || "") + '" style="background:' + c.color + ";" +
+      (mark.includes(i) ? "outline:2px solid #f6ad55;" : "") + '">' + (c.text || "") + "</div>";
+  });
+  return html + "</div>";
+}
+const teal = (t) => "rgba(79,209,197," + (0.1 + 0.85 * Math.max(0, Math.min(1, t))).toFixed(2) + ")";
+const diverge = (w, m) => w >= 0 ? "rgba(79,209,197," + (0.1 + 0.85 * Math.min(1, w / m)).toFixed(2) + ")"
+                                  : "rgba(246,173,85," + (0.1 + 0.85 * Math.min(1, -w / m)).toFixed(2) + ")";
+
+function renderInspector() {
+  const r = run(), cfg = r.cfg, f = frame();
+  const el = $("insp");
+  const orgs = orgsOf(ri, fi);
+  const o = orgs.find((q) => q.id === selId);
+  if (selId === null) {
+    el.innerHTML = '<p class="hint">Click an organism on the grid to see what is in its head. ' +
+      "Mind in this run: <b>" + cfg.mind + "</b>.</p>";
+    return;
+  }
+  if (!o) { el.innerHTML = '<p class="hint">Organism #' + selId + " is not alive at tick " + f.t + ".</p>"; return; }
+  let html = '<div class="kv"><div>Organism</div><div>#' + o.id + "</div>" +
+    "<div>Position</div><div>(" + o.x + ", " + o.y + ")</div>" +
+    "<div>Energy</div><div>" + fmt(o.energy) + bar(o.energy, 25) + "</div>" +
+    "<div>Vision radius</div><div>" + o.vision + "</div>" +
+    "<div>Mind</div><div>" + cfg.mind + "</div></div>";
+  if (cfg.mind === "reactive") {
+    html += '<p class="hint">No memory: it heads for the nearest food it can see, otherwise it wanders.</p>';
+  } else if (cfg.mind === "memory") {
+    html += '<div class="sub">Remembered food sites (' + o.memory.length + " of " + cfg.memory_capacity +
+      "), shown as orange diamonds</div>" +
+      (o.memory.length ? "<div>" + o.memory.map((s) => "(" + s[0] + ", " + s[1] + ")").join("  ") + "</div>"
+                       : '<div class="hint">none yet</div>');
+  } else if (cfg.mind === "learner" || cfg.mind === "learner2") {
+    html += regionPanel("Learned value per region (brighter = pays better); dashed outline on the grid = its target",
+      o.values, cfg, o, (v) => v.toFixed(2));
+  } else if (cfg.mind === "qlearner") {
+    html += regionPanel("Best Q-value per region and the move it prefers there",
+      o.qmax, cfg, o, (v) => v.toFixed(1), o.qact);
+  } else if (cfg.mind === "neural") {
+    const genome = r.genomes[String(o.id)];
+    if (genome) html += neuralPanel(o, f, cfg, genome);
+  }
+  html += '<div class="note">What it knows now is lost when it dies; only its vision (and, for the neural mind, its genome) is inherited.</div>';
+  el.innerHTML = html;
+}
+function regionPanel(title, vals, cfg, o, labelFn, acts) {
+  if (!vals.length) return '<div class="sub">' + title + '</div><div class="hint">nothing learned yet</div>';
+  const side = regionsPerSide(cfg), mx = Math.max(...vals, 1e-9), mn = Math.min(...vals);
+  const span = Math.max(1e-9, mx - mn);
+  const cells = vals.map((v, i) => ({
+    color: teal((v - mn) / span),
+    text: acts ? ARROWS[acts[i]] : "",
+    title: "region " + i + ": " + labelFn(v) + (acts ? " &middot; " + ACTION_NAMES[acts[i]] : ""),
+  }));
+  return '<div class="sub">' + title + "</div>" + heat(cells, side, [regionOf(o.x, o.y, cfg)], false) +
+    '<div class="sub">orange outline = the region it is standing in</div>';
+}
+function neuralPanel(o, f, cfg, genome) {
+  const res = neuralForward(o, f, cfg, genome), h = cfg.hidden_neurons;
+  const names = ["food here", "food right", "food left", "food down", "food up", "food dir x", "food dir y", "bias"];
+  let html = '<div class="sub">Inputs (what it senses now)</div>';
+  res.inputs.forEach((v, i) => {
+    html += '<div class="row"><span>' + names[i] + "</span>" + bar(v, 1, v < 0) + "<b>" + fmt(v, 2) + "</b></div>";
+  });
+  if (h > 0) {
+    html += '<div class="sub">Hidden neurons (' + h + ")</div>";
+    res.hidden.forEach((v, i) => {
+      html += '<div class="row"><span>neuron ' + (i + 1) + "</span>" + bar(v, 1, v < 0) + "<b>" + fmt(v, 2) + "</b></div>";
+    });
+  }
+  html += '<div class="sub">Outputs: the strongest wins</div>';
+  const mx = Math.max(...res.outputs.map(Math.abs), 1e-9);
+  res.outputs.forEach((v, i) => {
+    html += '<div class="row' + "" + '"><span class="' + (i === res.best ? "chosen" : "") + '">' + ARROWS[i] + " " +
+      ACTION_NAMES[i] + "</span>" + bar(v, mx, v < 0) + "<b>" + fmt(v, 2) + "</b></div>";
+  });
+  const m = Math.max(...genome.map(Math.abs), 1e-9);
+  const W1 = h > 0 ? genome.slice(0, h * 8) : genome.slice(0, 40);
+  html += '<div class="sub">Weights: input to ' + (h > 0 ? "hidden" : "output") + " (orange = negative)</div>" +
+    heat(W1.map((w) => ({ color: diverge(w, m), title: w.toFixed(2) })), 8, [], true);
+  if (h > 0) {
+    html += '<div class="sub">Weights: hidden (+ bias) to output</div>' +
+      heat(genome.slice(h * 8).map((w) => ({ color: diverge(w, m), title: w.toFixed(2) })), h + 1, [], true);
+  }
+  return html;
+}
+
+// ---------- UI ----------
+function updateLabels() {
+  const r = run(), f = frame(), cfg = r.cfg;
+  const j = r.series.tick.indexOf(f.t);
+  const pop = j >= 0 ? r.series.population[j] : "?";
+  $("tickLabel").textContent = "tick " + f.t + " · pop " + pop;
+  $("scrub").value = fi;
+  const world = cfg.patch_count > 0
+    ? (cfg.change_interval > 0 ? "patches jump every " + cfg.change_interval + " ticks" : "static patches")
+    : "food everywhere";
+  $("runinfo").textContent = r.label + " · mind: " + cfg.mind + " · seed " + cfg.seed + " · " + world +
+    " · food threshold " + cfg.food_threshold;
+}
+function render() {
+  drawWorld(); updateLabels();
+  const t = frame().t;
+  drawChart("chart1", "population", t); drawChart("chart2", "mean_energy", t);
+  renderInspector();
+}
+function setFrame(i) { fi = Math.max(0, Math.min(run().frames.length - 1, i)); render(); }
+function setRun(i) {
+  const t = frame().t; ri = i;
+  let best = 0;
+  run().frames.forEach((f, k) => { if (Math.abs(f.t - t) < Math.abs(run().frames[best].t - t)) best = k; });
+  fi = best; selId = null;
+  $("scrub").max = run().frames.length - 1;
+  render();
+}
+function togglePlay() {
+  playing = !playing;
+  $("play").innerHTML = playing ? "&#10074;&#10074; Pause" : "&#9654; Play";
+  if (playing && fi >= run().frames.length - 1) fi = 0;
+  lastAdvance = performance.now();
+}
+function tick(now) {
+  if (playing && now - lastAdvance >= 1000 / fps) {
+    lastAdvance = now;
+    if (fi >= run().frames.length - 1) togglePlay(); else setFrame(fi + 1);
+  }
+  window.requestAnimationFrame(tick);
+}
+function init() {
+  RUNS.forEach((r, i) => {
+    const o = document.createElement("option"); o.value = i; o.textContent = r.label; $("runSel").appendChild(o);
+  });
+  $("keys1").innerHTML = RUNS.map((r, i) =>
+    '<span><i class="sw" style="background:' + COLORS[i % COLORS.length] + '"></i>' + r.label + "</span>").join("");
+  $("runSel").addEventListener("change", (e) => setRun(Number(e.target.value)));
+  $("play").addEventListener("click", togglePlay);
+  $("prev").addEventListener("click", () => setFrame(fi - 1));
+  $("next").addEventListener("click", () => setFrame(fi + 1));
+  $("scrub").addEventListener("input", (e) => setFrame(Number(e.target.value)));
+  $("speed").addEventListener("input", (e) => { fps = Number(e.target.value); });
+  $("world").addEventListener("click", (e) => {
+    const rect = $("world").getBoundingClientRect();
+    const cx = (e.clientX - rect.left) / cellPx, cy = (e.clientY - rect.top) / cellPx;
+    let best = null, bd = 1.6;
+    for (const o of orgsOf(ri, fi)) {
+      const d = Math.hypot(o.x + 0.5 - cx, o.y + 0.5 - cy);
+      if (d < bd) { bd = d; best = o; }
+    }
+    selId = best ? best.id : null; render();
+  });
+  window.addEventListener("keydown", (e) => {
+    if (e.target && e.target.tagName === "SELECT") return;
+    if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+    else if (e.code === "ArrowRight") setFrame(fi + 1);
+    else if (e.code === "ArrowLeft") setFrame(fi - 1);
+  });
+  window.addEventListener("resize", render);
+  $("scrub").max = run().frames.length - 1;
+  render();
+  window.requestAnimationFrame(tick);
+}
+init();
+</script>
+</body>
+</html>

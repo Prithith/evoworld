@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EvoWorld: is a smarter brain worth the energy?</title>
+<meta name="description" content="Tiny digital creatures with different kinds of minds live, eat and evolve in a changing world. Which kind survives?">
+<style>
+  :root {
+    --bg: #0b1016; --bg2: #101823; --panel: #151d28; --line: #263140;
+    --text: #e3ebf3; --muted: #93a3b6; --accent: #4fd1c5; --warm: #f6ad55;
+    --violet: #b794f4; --red: #fc8181; --green: #68d391;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { animation: none !important; } }
+  a { color: var(--accent); }
+  h1, h2, h3 { line-height: 1.2; margin: 0; }
+  h2 { font-size: clamp(26px, 4vw, 38px); margin-bottom: 10px; }
+  h3 { font-size: 19px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 22px; }
+  section { padding: 70px 0; }
+  .eyebrow { color: var(--accent); text-transform: uppercase; letter-spacing: 1.4px; font-size: 13px; font-weight: 700; margin-bottom: 10px; }
+  .lead { color: var(--muted); font-size: 18px; max-width: 680px; margin: 0 0 30px; }
+  button, select { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+                   border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* nav */
+  nav { position: sticky; top: 0; z-index: 10; background: rgba(11,16,22,.88); backdrop-filter: blur(8px);
+        border-bottom: 1px solid var(--line); }
+  nav .wrap { display: flex; align-items: center; gap: 22px; height: 56px; }
+  nav b { font-size: 17px; } nav b span { color: var(--accent); }
+  nav a { color: var(--muted); text-decoration: none; font-size: 14px; }
+  nav a:hover { color: var(--text); }
+  nav .sp { flex: 1; }
+  @media (max-width: 640px) { nav .hide { display: none; } }
+
+  /* hero */
+  #hero { padding: 54px 0 40px; background: radial-gradient(900px 420px at 80% 0%, rgba(79,209,197,.14), transparent 60%),
+                                          radial-gradient(700px 380px at 0% 100%, rgba(183,148,244,.10), transparent 60%); }
+  .herogrid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 36px; align-items: center; }
+  @media (max-width: 900px) { .herogrid { grid-template-columns: 1fr; } }
+  #hero h1 { font-size: clamp(34px, 6vw, 58px); letter-spacing: -.5px; }
+  #hero h1 em { font-style: normal; color: var(--accent); }
+  .btns { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
+  .btn { display: inline-block; text-decoration: none; padding: 12px 20px; border-radius: 10px; font-weight: 600; }
+  .btn.primary { background: var(--accent); color: #04211f; }
+  .btn.ghost { border: 1px solid var(--line); color: var(--text); }
+  .btn.ghost:hover { border-color: var(--accent); }
+  .heroworld { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px;
+               box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+  .heroworld canvas { display: block; width: 100%; border-radius: 10px; }
+  .herocap { color: var(--muted); font-size: 13px; text-align: center; margin-top: 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px 10px; margin-top: 26px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line);
+          border-radius: 999px; padding: 4px 12px 4px 6px; font-size: 14px; }
+  .chip svg { width: 26px; height: 26px; }
+
+  /* meet */
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; }
+  .mcard { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px 16px; text-align: center;
+           transition: transform .18s, border-color .18s; }
+  .mcard:hover { transform: translateY(-4px); border-color: var(--c); }
+  .mcard svg { width: 96px; height: 96px; }
+  .mcard .tag { color: var(--c); font-size: 12px; text-transform: uppercase; letter-spacing: 1px; font-weight: 700; }
+  .mcard p { color: var(--muted); font-size: 14px; margin: 8px 0 0; }
+  .mcard .price { color: var(--text); font-size: 13px; border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
+
+  /* watch */
+  #watch { background: var(--bg2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .scen { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
+  .scen button.on, .tab.on { border-color: var(--accent); background: rgba(79,209,197,.12); }
+  .scen button { padding: 10px 16px; font-weight: 600; }
+  #scenNote { color: var(--muted); margin: 6px 0 14px; max-width: 780px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .tab { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 6px 8px; border-radius: 999px; }
+  .tab svg { width: 30px; height: 30px; }
+  .vgrid { display: grid; grid-template-columns: minmax(300px, 640px) minmax(300px, 1fr); gap: 20px; align-items: start; }
+  @media (max-width: 900px) { .vgrid { grid-template-columns: 1fr; } }
+  #world { display: block; width: 100%; border-radius: 12px; cursor: pointer; border: 1px solid var(--line); }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin-top: 10px; }
+  .controls input[type=range] { accent-color: var(--accent); }
+  #scrub { flex: 1 1 180px; }
+  #tickLabel { min-width: 9.5em; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 14px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; color: var(--muted); font-size: 13px; }
+  .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; }
+  .card h4 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); }
+  canvas.chart { width: 100%; height: 110px; display: block; }
+  .keys { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; margin-top: 4px; color: var(--muted); }
+  .keys svg { width: 16px; height: 16px; vertical-align: -3px; margin-right: 3px; }
+  .kv { display: grid; grid-template-columns: 8.5em 1fr; gap: 2px 8px; margin-bottom: 8px; }
+  .kv div:nth-child(odd) { color: var(--muted); }
+  .bar { height: 7px; background: #0a0f15; border-radius: 4px; overflow: hidden; min-width: 60px; }
+  .bar > i { display: block; height: 100%; background: var(--accent); }
+  .bar.neg > i { background: var(--warm); }
+  .hint { color: var(--muted); }
+  .heat { display: inline-grid; gap: 2px; margin: 4px 0 8px; }
+  .heat div { width: 24px; height: 24px; border-radius: 3px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #fff; }
+  .heat.small div { width: 16px; height: 16px; border-radius: 2px; }
+  .sub { color: var(--muted); font-size: 12px; margin: 6px 0 2px; }
+  .row { display: grid; grid-template-columns: 7em 1fr 3.2em; gap: 8px; align-items: center; font-size: 12px; }
+  .row b { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .chosen { color: var(--accent); font-weight: 600; }
+  .note { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; }
+  .who { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+  .who svg { width: 54px; height: 54px; flex: none; }
+  .who b { display: block; font-size: 16px; }
+  .who span { color: var(--muted); font-size: 13px; }
+
+  /* findings */
+  .fgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+  .fcard { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+  .fcard .n { color: var(--accent); font-weight: 800; font-size: 13px; letter-spacing: 1px; }
+  .fcard h3 { margin: 4px 0 8px; }
+  .fcard p { color: var(--muted); margin: 0 0 12px; font-size: 15px; }
+  .fcard svg.chartsvg { width: 100%; height: auto; display: block; }
+  .fcard .cap { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .caveat { margin-top: 26px; border: 1px dashed var(--line); border-radius: 12px; padding: 14px 18px; color: var(--muted); font-size: 14px; }
+
+  /* how */
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; counter-reset: s; }
+  .step { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  .step::before { counter-increment: s; content: counter(s); display: inline-flex; width: 30px; height: 30px; align-items: center;
+                  justify-content: center; border-radius: 50%; background: var(--accent); color: #04211f; font-weight: 800; margin-bottom: 10px; }
+  .step p { color: var(--muted); font-size: 14px; margin: 6px 0 0; }
+  .trust { margin-top: 28px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px 24px; }
+  .trust div { color: var(--muted); font-size: 15px; } .trust b { color: var(--text); }
+  footer { border-top: 1px solid var(--line); padding: 30px 0 50px; color: var(--muted); font-size: 14px; text-align: center; }
+  code { background: #0a0f15; border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; font-size: 13px; }
+</style>
+</head>
+<body>
+
+<nav><div class="wrap">
+  <b>Evo<span>World</span></b><span class="sp"></span>
+  <a class="hide" href="#meet">Meet the minds</a><a href="#watch">Watch</a>
+  <a href="#found">What we found</a><a class="hide" href="#how">How it works</a>
+</div></nav>
+
+<header id="hero"><div class="wrap herogrid">
+  <div>
+    <div class="eyebrow">An artificial-life experiment</div>
+    <h1>Is a smarter brain <em>worth the energy</em> it costs?</h1>
+    <p class="lead" style="margin-top:16px">Tiny digital creatures live, eat and have babies on a grid.
+      Some just react. Some remember. Some learn. Thinking burns energy, and the world keeps changing.
+      We measured which kind of mind survives.</p>
+    <div class="btns"><a class="btn primary" href="#watch">Watch them live</a><a class="btn ghost" href="#found">See what we found</a></div>
+    <div class="chips" id="chips"></div>
+  </div>
+  <div class="heroworld">
+    <canvas id="heroCanvas" aria-label="A live simulation of the creatures"></canvas>
+    <div class="herocap" id="heroCap"></div>
+  </div>
+</div></header>
+
+<section id="meet"><div class="wrap">
+  <div class="eyebrow">Meet the minds</div>
+  <h2>Five creatures, five ways to think</h2>
+  <p class="lead">Each population uses exactly one kind of mind, so we can compare them fairly. Every kind of thinking costs a little energy to run.</p>
+  <div class="cards" id="mcards"></div>
+</div></section>
+
+<section id="watch"><div class="wrap">
+  <div class="eyebrow">Watch</div>
+  <h2>See them live, then look inside their heads</h2>
+  <p class="lead">Press play. Green is food, the blue tint is where food can grow. Click any creature to open its mind.</p>
+  <div class="scen" id="scen"></div>
+  <div id="scenNote"></div>
+  <div class="tabs" id="tabs"></div>
+  <div class="vgrid" id="viewer">
+    <div>
+      <canvas id="world" tabindex="0" aria-label="The world. Click a creature to inspect its mind."></canvas>
+      <div class="controls">
+        <button id="prev" aria-label="Previous frame" title="Step back (left arrow)">&#9664;&#9664;</button>
+        <button id="play" aria-label="Play or pause" title="Play / pause (space)">&#9654; Play</button>
+        <button id="next" aria-label="Next frame" title="Step forward (right arrow)">&#9654;&#9654;</button>
+        <input id="scrub" type="range" min="0" max="0" value="0" aria-label="Timeline">
+        <span id="tickLabel"></span>
+        <label>Speed <input id="speed" type="range" min="1" max="40" value="10" aria-label="Playback speed"></label>
+      </div>
+      <div class="legend">
+        <span><i class="sw" style="background:#ff7a90"></i>berries (food)</span>
+        <span><i class="sw" style="background:rgba(66,153,225,.4)"></i>where food grows</span>
+        <span><i class="sw" style="background:#ff6b6b"></i>low energy halo</span>
+        <span><i class="sw" style="background:#7df9ff"></i>high energy halo</span>
+        <span>space = play/pause &middot; &larr; &rarr; = step</span>
+      </div>
+    </div>
+    <div>
+      <div class="card"><h4>Population: how many are alive</h4>
+        <canvas id="chart1" class="chart" aria-label="Population over time"></canvas>
+        <div class="keys" id="keys1"></div></div>
+      <div class="card"><h4>Average energy</h4>
+        <canvas id="chart2" class="chart" aria-label="Mean energy over time"></canvas></div>
+      <div class="card"><h4>Inside its head</h4><div id="insp"></div></div>
+    </div>
+  </div>
+</div></section>
+
+<section id="found"><div class="wrap">
+  <div class="eyebrow">What we found</div>
+  <h2>Four results, in plain words</h2>
+  <p class="lead">Each result comes from 20 independent runs per setting, using the same worlds for every mind. Whiskers show 95% confidence intervals where we computed them.</p>
+  <div class="fgrid" id="fgrid"></div>
+  <div class="caveat"><b>Read this as</b> findings about this small model and its settings, not about real animals or brains.
+    Settings that differed between experiments are noted under each chart.</div>
+</div></section>
+
+<section id="how"><div class="wrap">
+  <div class="eyebrow">How it works</div>
+  <h2>A tiny world with honest rules</h2>
+  <div class="steps">
+    <div class="step"><h3>A small, wrapping world</h3><p>Food grows in a few patches. Sometimes the patches jump to new places, like a changing climate.</p></div>
+    <div class="step"><h3>Creatures live</h3><p>They move, eat, and pay energy for living and for thinking. With enough energy they have a baby. With none, they die.</p></div>
+    <div class="step"><h3>One mind per population</h3><p>Reactive, memory, learner, Q-learner or an evolving neural network. Brains can be inherited or learned, never both.</p></div>
+    <div class="step"><h3>We measure fairly</h3><p>Same worlds, 20 runs each, survivors counted. A population that dies out counts as zero, not as missing.</p></div>
+  </div>
+  <div class="trust">
+    <div><b>Reproducible.</b> Every run comes from a seed. Rerun it and you get the same numbers.</div>
+    <div><b>Tested.</b> The rules are covered by automated tests, and results are pinned so changes cannot slip in unnoticed.</div>
+    <div><b>Predictions first.</b> Key predictions were written down before the final runs, and wrong ones are reported.</div>
+    <div><b>Mistakes included.</b> We found a setting that handicapped every hand-coded mind, fixed it, and re-ran the comparison.</div>
+  </div>
+  <p style="margin-top:30px">Read the code, rerun any experiment, or build your own replay:
+    <a href="https://github.com/Prithith/evoworld">github.com/Prithith/evoworld</a>.
+    Make a new viewer with <code>python scripts/make_viewer.py --minds reactive,learner2 --seed 7</code>.</p>
+</div></section>
+
+<footer>Built by Prithith &middot; Python simulation, no external libraries &middot; This page is a single file.</footer>
+
+<script id="data" type="application/json">__EVOWORLD_DATA__</script>
+<script>
+"use strict";
+const DATA = JSON.parse(document.getElementById("data").textContent);
+const RUNS = DATA.runs;
+
+// ---------- the characters (original artwork, drawn as SVG) ----------
+const SVG = {
+  reactive: '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><path d="M10 42c0-16 9-30 22-30s22 14 22 30c0 8-10 12-22 12S10 50 10 42z" fill="#4fd1c5"/><ellipse cx="25" cy="22" rx="8" ry="4" fill="#fff" opacity=".25"/><circle cx="24" cy="35" r="6" fill="#fff"/><circle cx="40" cy="35" r="6" fill="#fff"/><circle cx="25" cy="36" r="3" fill="#10222a"/><circle cx="41" cy="36" r="3" fill="#10222a"/><path d="M26 46q6 5 12 0" stroke="#10222a" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>',
+  memory: '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><polygon points="10,10 27,20 13,30" fill="#d9822b"/><polygon points="54,10 37,20 51,30" fill="#d9822b"/><ellipse cx="32" cy="38" rx="21" ry="22" fill="#f6ad55"/><ellipse cx="32" cy="50" rx="11" ry="9" fill="#ffe3b3"/><circle cx="23" cy="31" r="9.5" fill="#fff3dc"/><circle cx="41" cy="31" r="9.5" fill="#fff3dc"/><circle cx="23" cy="32" r="4.5" fill="#2d1b08"/><circle cx="41" cy="32" r="4.5" fill="#2d1b08"/><circle cx="24.5" cy="30.5" r="1.4" fill="#fff"/><circle cx="42.5" cy="30.5" r="1.4" fill="#fff"/><polygon points="32,36 27.5,45 36.5,45" fill="#e05a47"/></svg>',
+  learner2: '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><polygon points="6,10 25,24 10,38" fill="#9b6fe6"/><polygon points="58,10 39,24 54,38" fill="#9b6fe6"/><polygon points="12,17 22,25 13,32" fill="#e9dcff"/><polygon points="52,17 42,25 51,32" fill="#e9dcff"/><polygon points="9,24 55,24 50,42 32,60 14,42" fill="#b794f4"/><polygon points="19,38 32,34 45,38 32,58" fill="#f3ebff"/><ellipse cx="22.5" cy="33" rx="3.2" ry="4.4" fill="#2a1a45"/><ellipse cx="41.5" cy="33" rx="3.2" ry="4.4" fill="#2a1a45"/><circle cx="23.5" cy="31.5" r="1.1" fill="#fff"/><circle cx="42.5" cy="31.5" r="1.1" fill="#fff"/><ellipse cx="32" cy="52" rx="3.6" ry="2.6" fill="#2a1a45"/></svg>',
+  qlearner: '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><line x1="32" y1="14" x2="32" y2="6" stroke="#c75c5c" stroke-width="3"/><circle cx="32" cy="5" r="3.5" fill="#ffd86b"/><rect x="5" y="26" width="7" height="14" rx="3" fill="#c75c5c"/><rect x="52" y="26" width="7" height="14" rx="3" fill="#c75c5c"/><rect x="11" y="14" width="42" height="36" rx="9" fill="#fc8181"/><rect x="17" y="22" width="12" height="12" rx="3" fill="#1d2330"/><rect x="35" y="22" width="12" height="12" rx="3" fill="#1d2330"/><rect x="20" y="25" width="4" height="4" rx="1" fill="#7df9ff"/><rect x="38" y="25" width="4" height="4" rx="1" fill="#7df9ff"/><rect x="20" y="40" width="24" height="6" rx="2" fill="#1d2330"/><line x1="26" y1="40" x2="26" y2="46" stroke="#fc8181" stroke-width="1.5"/><line x1="32" y1="40" x2="32" y2="46" stroke="#fc8181" stroke-width="1.5"/><line x1="38" y1="40" x2="38" y2="46" stroke="#fc8181" stroke-width="1.5"/></svg>',
+  neural: '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><circle cx="32" cy="34" r="25" fill="#68d391"/><g stroke="#e9fff2" stroke-width="1.6" opacity=".9"><line x1="21" y1="20" x2="32" y2="14"/><line x1="32" y1="14" x2="43" y2="20"/><line x1="21" y1="20" x2="27" y2="28"/><line x1="43" y1="20" x2="37" y2="28"/><line x1="27" y1="28" x2="37" y2="28"/><line x1="32" y1="14" x2="27" y2="28"/><line x1="32" y1="14" x2="37" y2="28"/></g><g fill="#fff"><circle cx="21" cy="20" r="3"/><circle cx="32" cy="14" r="3"/><circle cx="43" cy="20" r="3"/><circle cx="27" cy="28" r="3"/><circle cx="37" cy="28" r="3"/></g><circle cx="24" cy="43" r="4.5" fill="#10281a"/><circle cx="40" cy="43" r="4.5" fill="#10281a"/><circle cx="25.4" cy="41.6" r="1.4" fill="#fff"/><circle cx="41.4" cy="41.6" r="1.4" fill="#fff"/><path d="M26 51q6 4 12 0" stroke="#10281a" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>',
+};
+SVG.learner = SVG.learner2;
+const MINDS = {
+  reactive: { name: "Blobby", tag: "Reacts", color: "#4fd1c5", blurb: "Heads for food it can see. If it sees none, it wanders.", price: "Costs nothing to run." },
+  memory: { name: "Owlie", tag: "Remembers", color: "#f6ad55", blurb: "Remembers up to five places where it found food and walks back to them.", price: "Pays energy for every memory slot." },
+  learner2: { name: "Foxy", tag: "Learns", color: "#b794f4", blurb: "Keeps a map of which parts of the world pay best, updates it from experience and slowly forgets old news.", price: "Pays energy to keep learning." },
+  qlearner: { name: "Botty", tag: "Textbook AI", color: "#fc8181", blurb: "Learns by trial and error with a standard reinforcement-learning method called Q-learning.", price: "Pays the same price as Foxy." },
+  neural: { name: "Brainy", tag: "Evolves a brain", color: "#68d391", blurb: "Has a tiny neural network. It cannot learn in its lifetime, but children inherit slightly changed wiring, so evolution tunes the brain.", price: "Every brain cell costs energy." },
+};
+MINDS.learner = MINDS.learner2;
+const mindOf = (cfg) => MINDS[cfg.mind] || MINDS.reactive;
+
+// characters as images for the canvas
+const IMG = {};
+for (const k of Object.keys(SVG)) {
+  const im = new Image();
+  im.onload = () => { if (typeof render === "function") { try { render(); drawHero(); } catch (e) {} } };
+  im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(SVG[k]);
+  IMG[k] = im;
+}
+const imgReady = (k) => IMG[k] && IMG[k].complete && IMG[k].naturalWidth > 0;
+
+// ---------- helpers ----------
+const $ = (id) => document.getElementById(id);
+const fmt = (v, d = 1) => (v === null || v === undefined || Number.isNaN(v)) ? "–" : Number(v).toFixed(d);
+const MOVES = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
+const ARROWS = ["•", "→", "←", "↓", "↑"];
+const ACTION_NAMES = ["stay", "right", "left", "down", "up"];
+const wrap = (v, n) => ((v % n) + n) % n;
+const argmax = (a) => { let b = 0; for (let i = 1; i < a.length; i++) if (a[i] > a[b]) b = i; return b; };
+
+const cache = new Map();
+function orgsOf(r, f) {
+  const key = r + ":" + f;
+  if (!cache.has(key)) {
+    cache.set(key, RUNS[r].frames[f].orgs.map((a) => ({
+      id: a[0], x: a[1], y: a[2], energy: a[3], vision: a[4], memory: a[5], values: a[6], qmax: a[7], qact: a[8],
+    })));
+  }
+  return cache.get(key);
+}
+const offsetCache = new Map();
+function windowOffsets(radius) {
+  if (!offsetCache.has(radius)) {
+    const cells = [];
+    for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) {
+      const d = Math.abs(dx) + Math.abs(dy); if (d <= radius) cells.push([dx, dy, d]);
+    }
+    cells.sort((a, b) => a[2] - b[2]); offsetCache.set(radius, cells);
+  }
+  return offsetCache.get(radius);
+}
+const foodAt = (f, cfg, x, y) => f.food[wrap(y, cfg.grid_size) * cfg.grid_size + wrap(x, cfg.grid_size)];
+const regionsPerSide = (cfg) => Math.ceil(cfg.grid_size / cfg.region_size);
+const regionOf = (x, y, cfg) => Math.floor(y / cfg.region_size) * regionsPerSide(cfg) + Math.floor(x / cfg.region_size);
+
+// ---------- the neural mind, re-run in the browser ----------
+function neuralSenses(o, f, cfg) {
+  const cap = cfg.food_cap, here = foodAt(f, cfg, o.x, o.y) / cap;
+  const around = MOVES.slice(1).map(([dx, dy]) => foodAt(f, cfg, o.x + dx, o.y + dy) / cap);
+  let fx = 0, fy = 0;
+  if (o.vision > 0) for (const [dx, dy] of windowOffsets(o.vision)) {
+    const a = foodAt(f, cfg, o.x + dx, o.y + dy);
+    if (a > 0 && a >= cfg.food_threshold) { fx = dx / o.vision; fy = dy / o.vision; break; }
+  }
+  return [here, ...around, fx, fy, 1.0];
+}
+function neuralForward(o, f, cfg, genome) {
+  const inputs = neuralSenses(o, f, cfg), h = cfg.hidden_neurons, NI = 8, NA = 5;
+  const hidden = [], outputs = [];
+  if (h === 0) {
+    for (let a = 0; a < NA; a++) { let s = 0; for (let k = 0; k < NI; k++) s += genome[a * NI + k] * inputs[k]; outputs.push(s); }
+  } else {
+    for (let j = 0; j < h; j++) { let s = 0; for (let k = 0; k < NI; k++) s += genome[j * NI + k] * inputs[k]; hidden.push(Math.tanh(s)); }
+    const base = h * NI;
+    for (let a = 0; a < NA; a++) { let s = genome[base + a * (h + 1) + h]; for (let j = 0; j < h; j++) s += genome[base + a * (h + 1) + j] * hidden[j]; outputs.push(s); }
+  }
+  let best = 0; for (let a = 1; a < NA; a++) if (outputs[a] > outputs[best]) best = a;
+  return { inputs, hidden, outputs, best };
+}
+function predictNeuralMove(o, f, cfg, genome) { return MOVES[neuralForward(o, f, cfg, genome).best]; }
+
+// ---------- drawing the world with characters ----------
+function fitCanvas(c, w, h) {
+  const dpr = window.devicePixelRatio || 1;
+  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  c.style.width = w + "px"; c.style.height = h + "px";
+  const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); return g;
+}
+const lerp = (a, b, t) => Math.round(a + (b - a) * t);
+function energyColor(e, a) {
+  const t = Math.max(0, Math.min(1, e / 25));
+  return "rgba(" + lerp(255, 125, t) + "," + lerp(107, 249, t) + "," + lerp(107, 255, t) + "," + a + ")";
+}
+let cellPx = 20;
+function drawWorldTo(canvas, r, fidx, selId, maxSize) {
+  const run = RUNS[r], cfg = run.cfg, f = run.frames[fidx], n = cfg.grid_size;
+  const size = Math.max(220, Math.min(canvas.parentElement.clientWidth - (canvas.id === "world" ? 0 : 24) || 600, maxSize));
+  const cell = Math.floor(size / n), px = cell * n;
+  const g = fitCanvas(canvas, px, px);
+  const mask = f.mask >= 0 ? run.masks[f.mask] : null;
+  const fert = (x, y) => mask && mask[wrap(y, n) * n + wrap(x, n)];
+  const BERRY = [[0.3, 0.36], [0.68, 0.42], [0.46, 0.7]];
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const i = y * n + x, shade = (x * 7 + y * 13 + ((x * y) % 5)) % 5;
+    g.fillStyle = fert(x, y) ? "rgb(" + (22 + shade * 2) + "," + (58 + shade * 4) + "," + (60 + shade * 3) + ")"
+                             : "rgb(" + (15 + shade * 2) + "," + (28 + shade * 3) + "," + (24 + shade * 2) + ")";
+    g.fillRect(x * cell, y * cell, cell, cell);
+    const v = f.food[i];
+    if (v > 0) {
+      const frac = Math.min(1, v / cfg.food_cap), count = Math.max(1, Math.ceil(frac * 3));
+      g.fillStyle = "rgba(72,187,120," + (0.22 + 0.3 * frac).toFixed(2) + ")";
+      g.fillRect(x * cell + cell * 0.18, y * cell + cell * 0.3, cell * 0.64, cell * 0.5);
+      for (let k = 0; k < count; k++) {
+        g.beginPath(); g.arc(x * cell + BERRY[k][0] * cell, y * cell + BERRY[k][1] * cell, cell * (0.09 + 0.07 * frac), 0, Math.PI * 2);
+        g.fillStyle = "#ff7a90"; g.fill();
+      }
+    }
+  }
+  g.strokeStyle = "rgba(120,220,255,0.55)"; g.lineWidth = 1.5;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    if (!fert(x, y)) continue;
+    g.beginPath();
+    if (!fert(x, y - 1)) { g.moveTo(x * cell, y * cell); g.lineTo((x + 1) * cell, y * cell); }
+    if (!fert(x, y + 1)) { g.moveTo(x * cell, (y + 1) * cell); g.lineTo((x + 1) * cell, (y + 1) * cell); }
+    if (!fert(x - 1, y)) { g.moveTo(x * cell, y * cell); g.lineTo(x * cell, (y + 1) * cell); }
+    if (!fert(x + 1, y)) { g.moveTo((x + 1) * cell, y * cell); g.lineTo((x + 1) * cell, (y + 1) * cell); }
+    g.stroke();
+  }
+  const vg = g.createRadialGradient(px / 2, px / 2, px * 0.35, px / 2, px / 2, px * 0.75);
+  vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,0.28)");
+  g.fillStyle = vg; g.fillRect(0, 0, px, px);
+  const orgs = orgsOf(r, fidx), sel = orgs.find((o) => o.id === selId);
+  if (sel) drawSelectionUnder(g, sel, cfg, cell);
+  const key = SVG[cfg.mind] ? cfg.mind : "reactive", img = IMG[key], big = cell * 1.28;
+  for (const o of orgs) {
+    const cx = (o.x + 0.5) * cell, cy = (o.y + 0.5) * cell;
+    g.beginPath(); g.arc(cx, cy, cell * 0.52, 0, Math.PI * 2); g.fillStyle = energyColor(o.energy, 0.38); g.fill();
+    if (imgReady(key)) g.drawImage(img, cx - big / 2, cy - big / 2, big, big);
+    else { g.beginPath(); g.arc(cx, cy, cell * 0.34, 0, Math.PI * 2); g.fillStyle = mindOf(cfg).color; g.fill(); }
+  }
+  if (sel) {
+    g.beginPath(); g.arc((sel.x + 0.5) * cell, (sel.y + 0.5) * cell, cell * 0.85, 0, Math.PI * 2);
+    g.lineWidth = 2.5; g.strokeStyle = "#ffffff"; g.stroke();
+  }
+  return cell;
+}
+function drawSelectionUnder(g, o, cfg, cell) {
+  const n = cfg.grid_size;
+  g.fillStyle = "rgba(255,255,255,0.08)";
+  for (const [dx, dy] of windowOffsets(o.vision)) g.fillRect(wrap(o.x + dx, n) * cell, wrap(o.y + dy, n) * cell, cell, cell);
+  if (cfg.mind === "memory") {
+    g.fillStyle = "#f6ad55";
+    for (const [sx, sy] of o.memory) {
+      const cx = (sx + 0.5) * cell, cy = (sy + 0.5) * cell, s = cell * 0.32;
+      g.beginPath(); g.moveTo(cx, cy - s); g.lineTo(cx + s, cy); g.lineTo(cx, cy + s); g.lineTo(cx - s, cy); g.closePath(); g.fill();
+    }
+  }
+  let best = -1;
+  if ((cfg.mind === "learner" || cfg.mind === "learner2") && o.values.length) best = argmax(o.values);
+  if (cfg.mind === "qlearner" && o.qmax.length) best = argmax(o.qmax);
+  if (best >= 0) {
+    const s = regionsPerSide(cfg), rs = cfg.region_size, rx = (best % s) * rs, ry = Math.floor(best / s) * rs;
+    g.setLineDash([5, 4]); g.lineWidth = 2; g.strokeStyle = "#f6ad55";
+    g.strokeRect(rx * cell + 1, ry * cell + 1, Math.min(rs, n - rx) * cell - 2, Math.min(rs, n - ry) * cell - 2);
+    g.setLineDash([]);
+  }
+}
+
+// ---------- state for the viewer ----------
+const GROUPS = {};
+RUNS.forEach((r, i) => { (GROUPS[r.group || "main"] = GROUPS[r.group || "main"] || []).push(i); });
+const SCENARIOS = DATA.scenarios || Object.keys(GROUPS).map((g) => ({ id: g, title: g, note: "" }));
+let grp = SCENARIOS[0].id, ri = GROUPS[grp][0], fi = 0, playing = false, fps = 10, selId = null, lastAdvance = 0;
+const run = () => RUNS[ri];
+const frame = () => run().frames[fi];
+
+function drawChart(canvasId, key, current) {
+  const c = $(canvasId), w = Math.max(200, c.parentElement.clientWidth - 28), h = 110, g = fitCanvas(c, w, h);
+  g.clearRect(0, 0, w, h);
+  const ids = GROUPS[grp];
+  let maxT = 1, maxV = 1, minT = Infinity;
+  for (const i of ids) {
+    const t = RUNS[i].series.tick; maxT = Math.max(maxT, t[t.length - 1]); minT = Math.min(minT, t[0]);
+    for (const v of RUNS[i].series[key]) if (v !== null) maxV = Math.max(maxV, v);
+  }
+  const X = (t) => 30 + (w - 36) * (t - minT) / Math.max(1, maxT - minT), Y = (v) => h - 14 - (h - 24) * v / maxV;
+  g.strokeStyle = "#263140"; g.lineWidth = 1; g.fillStyle = "#93a3b6"; g.font = "10px system-ui";
+  for (let k = 0; k <= 2; k++) { const v = maxV * k / 2, y = Y(v); g.beginPath(); g.moveTo(30, y); g.lineTo(w - 6, y); g.stroke(); g.fillText(Math.round(v), 2, y + 3); }
+  for (const i of ids) {
+    const r = RUNS[i]; g.beginPath(); let started = false;
+    r.series.tick.forEach((t, j) => {
+      const v = r.series[key][j]; if (v === null) { started = false; return; }
+      if (!started) { g.moveTo(X(t), Y(v)); started = true; } else g.lineTo(X(t), Y(v));
+    });
+    g.strokeStyle = mindOf(r.cfg).color; g.lineWidth = i === ri ? 2.8 : 1.3; g.globalAlpha = i === ri ? 1 : 0.55; g.stroke(); g.globalAlpha = 1;
+  }
+  const x = X(current); g.strokeStyle = "#fff"; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 4); g.lineTo(x, h - 12); g.stroke(); g.setLineDash([]);
+}
+
+// ---------- inspector ----------
+function bar(value, max, neg) {
+  const pct = Math.max(0, Math.min(100, 100 * Math.abs(value) / (max || 1)));
+  return '<div class="bar' + (neg ? " neg" : "") + '"><i style="width:' + pct.toFixed(0) + '%"></i></div>';
+}
+function heat(cells, side, mark, small) {
+  let html = '<div class="heat' + (small ? " small" : "") + '" style="grid-template-columns:repeat(' + side + ',auto)">';
+  cells.forEach((c, i) => { html += '<div title="' + (c.title || "") + '" style="background:' + c.color + ";" + (mark.includes(i) ? "outline:2px solid #f6ad55;" : "") + '">' + (c.text || "") + "</div>"; });
+  return html + "</div>";
+}
+const teal = (t) => "rgba(79,209,197," + (0.1 + 0.85 * Math.max(0, Math.min(1, t))).toFixed(2) + ")";
+const diverge = (w, m) => w >= 0 ? "rgba(79,209,197," + (0.1 + 0.85 * Math.min(1, w / m)).toFixed(2) + ")" : "rgba(246,173,85," + (0.1 + 0.85 * Math.min(1, -w / m)).toFixed(2) + ")";
+
+function renderInspector() {
+  const cfg = run().cfg, f = frame(), el = $("insp"), m = mindOf(cfg);
+  const o = orgsOf(ri, fi).find((q) => q.id === selId);
+  const who = '<div class="who">' + SVG[SVG[cfg.mind] ? cfg.mind : "reactive"] + "<div><b>" + m.name + " <span>· " + m.tag + "</span></b><span>" + m.blurb + "</span></div></div>";
+  if (selId === null) { el.innerHTML = who + '<p class="hint">Click a creature on the grid to see what is in its head right now.</p>'; return; }
+  if (!o) { el.innerHTML = who + '<p class="hint">Creature #' + selId + " is not alive at tick " + f.t + ".</p>"; return; }
+  let html = who + '<div class="kv"><div>Creature</div><div>#' + o.id + "</div><div>Position</div><div>(" + o.x + ", " + o.y + ")</div>" +
+    "<div>Energy</div><div>" + fmt(o.energy) + bar(o.energy, 25) + "</div><div>Vision radius</div><div>" + o.vision + "</div></div>";
+  if (cfg.mind === "reactive") html += '<p class="hint">No memory: it only reacts to food it can see right now.</p>';
+  else if (cfg.mind === "memory") html += '<div class="sub">Remembered food sites (' + o.memory.length + " of " + cfg.memory_capacity + "), orange diamonds on the grid</div>" +
+    (o.memory.length ? "<div>" + o.memory.map((s) => "(" + s[0] + ", " + s[1] + ")").join("  ") + "</div>" : '<div class="hint">none yet</div>');
+  else if (cfg.mind === "learner" || cfg.mind === "learner2") html += regionPanel("Learned value of each area (brighter = pays better). Dashed outline on the grid = where it is heading", o.values, cfg, o, (v) => v.toFixed(2));
+  else if (cfg.mind === "qlearner") html += regionPanel("Best learned value of each area, and the move it prefers there", o.qmax, cfg, o, (v) => v.toFixed(1), o.qact);
+  else if (cfg.mind === "neural") { const genome = run().genomes[String(o.id)]; if (genome) html += neuralPanel(o, f, cfg, genome); }
+  html += '<div class="note">What it knows is lost when it dies. Only its vision (and, for the neural mind, its genome) is inherited.</div>';
+  el.innerHTML = html;
+}
+function regionPanel(title, vals, cfg, o, labelFn, acts) {
+  if (!vals.length) return '<div class="sub">' + title + '</div><div class="hint">nothing learned yet</div>';
+  const side = regionsPerSide(cfg), mx = Math.max(...vals), mn = Math.min(...vals), span = Math.max(1e-9, mx - mn);
+  const cells = vals.map((v, i) => ({ color: teal((v - mn) / span), text: acts ? ARROWS[acts[i]] : "", title: "area " + i + ": " + labelFn(v) + (acts ? " · " + ACTION_NAMES[acts[i]] : "") }));
+  return '<div class="sub">' + title + "</div>" + heat(cells, side, [regionOf(o.x, o.y, cfg)], false) + '<div class="sub">orange outline = the area it is standing in</div>';
+}
+function neuralPanel(o, f, cfg, genome) {
+  const res = neuralForward(o, f, cfg, genome), h = cfg.hidden_neurons;
+  const names = ["food here", "food right", "food left", "food down", "food up", "food dir x", "food dir y", "bias"];
+  let html = '<div class="sub">Inputs: what it senses right now</div>';
+  res.inputs.forEach((v, i) => { html += '<div class="row"><span>' + names[i] + "</span>" + bar(v, 1, v < 0) + "<b>" + fmt(v, 2) + "</b></div>"; });
+  if (h > 0) { html += '<div class="sub">Hidden neurons (' + h + ")</div>"; res.hidden.forEach((v, i) => { html += '<div class="row"><span>neuron ' + (i + 1) + "</span>" + bar(v, 1, v < 0) + "<b>" + fmt(v, 2) + "</b></div>"; }); }
+  html += '<div class="sub">Outputs: the strongest one wins</div>';
+  const mx = Math.max(...res.outputs.map(Math.abs), 1e-9);
+  res.outputs.forEach((v, i) => { html += '<div class="row"><span class="' + (i === res.best ? "chosen" : "") + '">' + ARROWS[i] + " " + ACTION_NAMES[i] + "</span>" + bar(v, mx, v < 0) + "<b>" + fmt(v, 2) + "</b></div>"; });
+  const m = Math.max(...genome.map(Math.abs), 1e-9), W1 = h > 0 ? genome.slice(0, h * 8) : genome.slice(0, 40);
+  html += '<div class="sub">Wiring: inputs to ' + (h > 0 ? "hidden neurons" : "outputs") + " (orange = negative)</div>" + heat(W1.map((w) => ({ color: diverge(w, m), title: w.toFixed(2) })), 8, [], true);
+  if (h > 0) html += '<div class="sub">Wiring: hidden neurons (+ bias) to outputs</div>' + heat(genome.slice(h * 8).map((w) => ({ color: diverge(w, m), title: w.toFixed(2) })), h + 1, [], true);
+  return html;
+}
+
+// ---------- viewer UI ----------
+function updateLabels() {
+  const r = run(), f = frame(), cfg = r.cfg, j = r.series.tick.indexOf(f.t);
+  $("tickLabel").textContent = "tick " + f.t + " · " + (j >= 0 ? r.series.population[j] : "?") + " alive";
+  $("scrub").value = fi;
+}
+function render() {
+  cellPx = drawWorldTo($("world"), ri, fi, selId, 660);
+  updateLabels();
+  const t = frame().t; drawChart("chart1", "population", t); drawChart("chart2", "mean_energy", t); renderInspector();
+}
+function setFrame(i) { fi = Math.max(0, Math.min(run().frames.length - 1, i)); render(); }
+function setRun(i) {
+  const t = frame().t; ri = i; let best = 0;
+  run().frames.forEach((f, k) => { if (Math.abs(f.t - t) < Math.abs(run().frames[best].t - t)) best = k; });
+  fi = best; selId = null; $("scrub").max = run().frames.length - 1; buildTabs(); render();
+}
+function setScenario(id) {
+  grp = id; ri = GROUPS[id][0]; fi = 0; selId = null; playing = false; $("play").innerHTML = "&#9654; Play";
+  $("scrub").max = run().frames.length - 1; buildScenarios(); buildTabs(); buildKeys(); render();
+}
+function buildScenarios() {
+  $("scen").innerHTML = SCENARIOS.map((s) => '<button class="' + (s.id === grp ? "on" : "") + '" data-id="' + s.id + '">' + s.title + "</button>").join("");
+  $("scen").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setScenario(b.dataset.id)));
+  const s = SCENARIOS.find((q) => q.id === grp); $("scenNote").textContent = s ? s.note : "";
+}
+function buildTabs() {
+  $("tabs").innerHTML = GROUPS[grp].map((i) => {
+    const cfg = RUNS[i].cfg, m = mindOf(cfg);
+    return '<button class="tab' + (i === ri ? " on" : "") + '" data-i="' + i + '" style="--c:' + m.color + '">' + SVG[SVG[cfg.mind] ? cfg.mind : "reactive"] + "<span><b>" + m.name + "</b> · " + m.tag + "</span></button>";
+  }).join("");
+  $("tabs").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setRun(Number(b.dataset.i))));
+}
+function buildKeys() {
+  $("keys1").innerHTML = GROUPS[grp].map((i) => { const m = mindOf(RUNS[i].cfg); return "<span>" + SVG[SVG[RUNS[i].cfg.mind] ? RUNS[i].cfg.mind : "reactive"] + m.name + "</span>"; }).join("");
+}
+function togglePlay() {
+  playing = !playing; $("play").innerHTML = playing ? "&#10074;&#10074; Pause" : "&#9654; Play";
+  if (playing && fi >= run().frames.length - 1) fi = 0; lastAdvance = performance.now();
+}
+
+// ---------- hero ----------
+let heroRun = RUNS.findIndex((r) => r.cfg.mind === "learner2"); if (heroRun < 0) heroRun = 0;
+let heroF = 0, heroLast = 0, heroOn = true;
+function drawHero() {
+  const r = RUNS[heroRun];
+  drawWorldTo($("heroCanvas"), heroRun, heroF, null, 560);
+  $("heroCap").textContent = mindOf(r.cfg).name + "'s world, tick " + r.frames[heroF].t + ". The blue tint is where food grows, and it jumps.";
+}
+
+// ---------- findings (inline SVG charts) ----------
+const W = 380, H = 210, ML = 38, MB = 34, MT = 12, MR = 10;
+function chartFrame(maxV) {
+  let s = "";
+  for (let k = 0; k <= 4; k++) {
+    const v = maxV * k / 4, y = H - MB - (H - MB - MT) * k / 4;
+    s += '<line x1="' + ML + '" x2="' + (W - MR) + '" y1="' + y + '" y2="' + y + '" stroke="#263140"/><text x="' + (ML - 6) + '" y="' + (y + 4) + '" fill="#93a3b6" font-size="11" text-anchor="end">' + Math.round(v) + "</text>";
+  }
+  return s;
+}
+function barChart(items, maxV) {
+  const bw = (W - ML - MR) / items.length, y = (v) => H - MB - (H - MB - MT) * v / maxV;
+  let s = '<svg class="chartsvg" viewBox="0 0 ' + W + " " + H + '" role="img">' + chartFrame(maxV);
+  items.forEach((it, i) => {
+    const x = ML + i * bw + bw * 0.18, w = bw * 0.64;
+    s += '<rect x="' + x + '" y="' + y(it.v) + '" width="' + w + '" height="' + Math.max(1, y(0) - y(it.v)) + '" rx="4" fill="' + it.color + '"/>';
+    if (it.lo !== undefined) s += '<line x1="' + (x + w / 2) + '" x2="' + (x + w / 2) + '" y1="' + y(it.lo) + '" y2="' + y(it.hi) + '" stroke="#fff" stroke-width="2"/><line x1="' + (x + w / 2 - 5) + '" x2="' + (x + w / 2 + 5) + '" y1="' + y(it.hi) + '" y2="' + y(it.hi) + '" stroke="#fff" stroke-width="2"/><line x1="' + (x + w / 2 - 5) + '" x2="' + (x + w / 2 + 5) + '" y1="' + y(it.lo) + '" y2="' + y(it.lo) + '" stroke="#fff" stroke-width="2"/>';
+    s += '<text x="' + (x + w / 2) + '" y="' + (H - MB + 14) + '" fill="#e3ebf3" font-size="11" text-anchor="middle">' + it.label + "</text>";
+    s += '<text x="' + (x + w / 2) + '" y="' + (y(it.v) - 6 - (it.hi !== undefined ? y(it.v) - y(it.hi) : 0)) + '" fill="#e3ebf3" font-size="11" text-anchor="middle">' + (it.note || Math.round(it.v)) + "</text>";
+  });
+  return s + "</svg>";
+}
+function lineChart(cats, series, refs, maxV, xTitle) {
+  const step = (W - ML - MR) / (cats.length - 1 || 1), y = (v) => H - MB - (H - MB - MT) * v / maxV, x = (i) => ML + 14 + i * ((W - ML - MR - 28) / (cats.length - 1 || 1));
+  let s = '<svg class="chartsvg" viewBox="0 0 ' + W + " " + H + '" role="img">' + chartFrame(maxV);
+  (refs || []).forEach((r) => { s += '<line x1="' + ML + '" x2="' + (W - MR) + '" y1="' + y(r.v) + '" y2="' + y(r.v) + '" stroke="' + r.color + '" stroke-dasharray="5 4"/><text x="' + (W - MR) + '" y="' + (y(r.v) - 5) + '" fill="' + r.color + '" font-size="11" text-anchor="end">' + r.label + "</text>"; });
+  series.forEach((se) => {
+    s += '<polyline fill="none" stroke="' + se.color + '" stroke-width="2.5" points="' + se.v.map((v, i) => x(i) + "," + y(v)).join(" ") + '"/>';
+    se.v.forEach((v, i) => {
+      if (se.lo) s += '<line x1="' + x(i) + '" x2="' + x(i) + '" y1="' + y(se.lo[i]) + '" y2="' + y(se.hi[i]) + '" stroke="' + se.color + '" stroke-width="1.5" opacity=".7"/>';
+      s += '<circle cx="' + x(i) + '" cy="' + y(v) + '" r="3.6" fill="' + se.color + '"/>';
+    });
+  });
+  cats.forEach((c, i) => { s += '<text x="' + x(i) + '" y="' + (H - MB + 14) + '" fill="#e3ebf3" font-size="11" text-anchor="middle">' + c + "</text>"; });
+  s += '<text x="' + (W / 2) + '" y="' + (H - 4) + '" fill="#93a3b6" font-size="11" text-anchor="middle">' + xTitle + "</text>";
+  return s + "</svg>";
+}
+function renderFindings() {
+  const C = { r: "#4fd1c5", m: "#f6ad55", l: "#b794f4", q: "#fc8181", n: "#68d391" };
+  const f1 = barChart([
+    { label: "Blobby", v: 57.0, lo: 45.9, hi: 66.6, color: C.r }, { label: "Owlie", v: 45.4, lo: 34.7, hi: 54.9, color: C.m },
+    { label: "Foxy", v: 85.8, lo: 82.7, hi: 88.7, color: C.l }, { label: "Botty", v: 31.5, lo: 20.7, hi: 41.9, color: C.q },
+    { label: "Brainy", v: 0.0, lo: 0, hi: 0, color: C.n, note: "extinct" },
+  ], 100);
+  const f2 = lineChart(["free", "0.005", "0.01", "0.02"], [{ v: [46.2, 44.3, 42.5, 39.4], color: C.m }], [{ v: 43.3, color: C.r, label: "Blobby (no memory)" }], 50, "energy price per memory slot, per tick");
+  const f3 = lineChart(["free", "0.025", "0.05", "0.1"], [{ v: [40.1, 38.4, 37.2, 34.5], color: C.l }], [{ v: 34.1, color: C.r, label: "Blobby (no learning)" }], 50, "energy price of learning, per tick");
+  const f4 = lineChart(["0", "2", "4", "8"], [
+    { v: [68.2, 93.3, 81.9, 78.5], color: C.n, lo: [50.5, 75.2, 60.1, 58.3], hi: [86.1, 110.5, 102.6, 98.7] },
+    { v: [68.2, 71.8, 30.4, 4.4], color: C.m, lo: [50.5, 57.3, 21.4, 0.6], hi: [86.1, 86.5, 39.3, 9.5] },
+    { v: [68.2, 9.4, 1.1, 0.8], color: C.q, lo: [50.5, 5.3, 0, 0], hi: [86.1, 14.2, 3.0, 2.3] },
+  ], null, 120, "hidden brain cells in the network");
+  const legend4 = '<div class="cap"><span style="color:' + C.n + '">&#9679; free</span> &nbsp; <span style="color:' + C.m + '">&#9679; 0.02 per cell</span> &nbsp; <span style="color:' + C.q + '">&#9679; 0.05 per cell</span></div>';
+  const cards = [
+    ["1", "When the world changes, learning wins", "Foxy, who keeps a map and forgets old news, kept a steady population while Blobby and Owlie shrank. Brainy's evolved brain went extinct at the first jump: evolution was too slow to keep up.", f1, "Average population in the last 1,000 ticks. Patches jump every 400 ticks after a stable start. Whiskers: 95% intervals. Runs that died out count as zero."],
+    ["2", "A small memory pays only until it gets expensive", "In a world that stays put, remembering food spots helped Owlie a little. A modest energy price per memory slot wiped the advantage out, and when the world changes, memory can hurt.", f2, "Average population, static world. Earlier experiment with a stricter food rule, so compare shapes, not absolute numbers."],
+    ["3", "Learning is worth more, up to a price", "When patches jump every 100 ticks, Foxy beats Blobby even while paying for learning, until the price gets near half of what it costs just to stay alive.", f3, "Average population, patches jump every 100 ticks. Earlier experiment with a stricter food rule."],
+    ["4", "Every brain cell has to pay rent", "With free thinking, a few brain cells did as well as many. Add a small price per cell and bigger brains collapse; with a real price, the best brain has no hidden layer at all.", f4 + legend4, "Average population of evolved networks in a static world, 8,000 ticks. Whiskers: 95% intervals. Evolution varies a lot between runs, so the intervals are wide."],
+  ];
+  $("fgrid").innerHTML = cards.map((c) => '<div class="fcard"><div class="n">FINDING ' + c[0] + "</div><h3>" + c[1] + "</h3><p>" + c[2] + "</p>" + c[3] + '<div class="cap">' + c[4] + "</div></div>").join("");
+}
+
+// ---------- static sections ----------
+function renderStatic() {
+  const order = ["reactive", "memory", "learner2", "qlearner", "neural"];
+  $("mcards").innerHTML = order.map((k) => { const m = MINDS[k]; return '<div class="mcard" style="--c:' + m.color + '">' + SVG[k] + '<div class="tag">' + m.tag + "</div><h3>" + m.name + "</h3><p>" + m.blurb + '</p><div class="price">' + m.price + "</div></div>"; }).join("");
+  $("chips").innerHTML = order.map((k) => '<span class="chip">' + SVG[k] + MINDS[k].name + "</span>").join("");
+}
+
+// ---------- start ----------
+function init() {
+  renderStatic(); renderFindings(); buildScenarios(); buildTabs(); buildKeys();
+  $("play").addEventListener("click", togglePlay);
+  $("prev").addEventListener("click", () => setFrame(fi - 1));
+  $("next").addEventListener("click", () => setFrame(fi + 1));
+  $("scrub").addEventListener("input", (e) => setFrame(Number(e.target.value)));
+  $("speed").addEventListener("input", (e) => { fps = Number(e.target.value); });
+  $("world").addEventListener("click", (e) => {
+    const rect = $("world").getBoundingClientRect(), cx = (e.clientX - rect.left) / cellPx, cy = (e.clientY - rect.top) / cellPx;
+    let best = null, bd = 1.7;
+    for (const o of orgsOf(ri, fi)) { const d = Math.hypot(o.x + 0.5 - cx, o.y + 0.5 - cy); if (d < bd) { bd = d; best = o; } }
+    selId = best ? best.id : null; render();
+  });
+  window.addEventListener("keydown", (e) => {
+    const inViewer = document.activeElement && $("viewer").contains(document.activeElement);
+    if (!inViewer || (e.target && e.target.tagName === "SELECT")) return;
+    if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+    else if (e.code === "ArrowRight") setFrame(fi + 1); else if (e.code === "ArrowLeft") setFrame(fi - 1);
+  });
+  window.addEventListener("resize", () => { render(); drawHero(); });
+  $("scrub").max = run().frames.length - 1;
+  const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduce) heroOn = false;
+  if ("IntersectionObserver" in window) new IntersectionObserver((en) => { heroOn = !reduce && en[0].isIntersecting; }).observe($("heroCanvas"));
+  render(); drawHero();
+  window.requestAnimationFrame(loop);
+}
+function loop(now) {
+  if (playing && now - lastAdvance >= 1000 / fps) { lastAdvance = now; if (fi >= run().frames.length - 1) togglePlay(); else setFrame(fi + 1); }
+  if (heroOn && now - heroLast > 130) { heroLast = now; heroF = (heroF + 1) % RUNS[heroRun].frames.length; drawHero(); }
+  window.requestAnimationFrame(loop);
+}
+init();
+</script>
+</body>
+</html>
